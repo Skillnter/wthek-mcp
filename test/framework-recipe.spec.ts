@@ -92,6 +92,14 @@ describe("*** Testing getFrameworkRecipe ***", () => {
 
     const restifyVb = getFrameworkRecipe("restify", "valibot");
     expect(restifyVb.packages).toContain("@wthek/valibot-transformer");
+
+    expect(getFrameworkRecipe("nextjs").packages).toContain("@wthek/next-error-handler");
+    expect(getFrameworkRecipe("workers").packages).toContain("@wthek/workers-middleware");
+    expect(getFrameworkRecipe("elysia").packages).toContain("@wthek/elysia-middleware");
+    expect(getFrameworkRecipe("oak").packages).toContain("@wthek/oak-middleware");
+    expect(getFrameworkRecipe("graphql", "zod").packages).toContain("@wthek/graphql-error-formatter");
+    expect(getFrameworkRecipe("trpc").packages).toContain("@wthek/trpc-transformer");
+    expect(getFrameworkRecipe("connect").packages).toContain("@wthek/connect-interceptor");
   });
 
   it("should fallback to Express when unknown framework is provided", () => {

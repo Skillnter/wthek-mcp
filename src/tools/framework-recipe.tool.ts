@@ -219,16 +219,141 @@ const getRestifyRecipe = (
 };
 
 /**
+ * Builds a single-package recipe with optional companion validation transformer.
+ */
+const buildSimpleRecipe = (
+  primaryPkg: string,
+  lines: string[],
+  validator?: SupportedValidator
+): { code: string; packages: string[] } => {
+  const companionPkg = resolveCompanionPackage(validator);
+  const packages = [primaryPkg, "http-error-kit"];
+  if (companionPkg) {
+    packages.push(companionPkg);
+  }
+  return { code: lines.join("\n"), packages };
+};
+
+const PHASE4_RECIPES: Partial<
+  Record<SupportedFramework, { pkg: string; lines: string[] }>
+> = {
+  nextjs: {
+    pkg: "@wthek/next-error-handler",
+    lines: [
+      'import { KitNextRouteHandler, KitNextServerAction } from "@wthek/next-error-handler";',
+      'import { NotFoundError } from "http-error-kit";',
+      "",
+      "export const GET = KitNextRouteHandler(",
+      "  async () => {",
+      '    throw new NotFoundError("Resource not found");',
+      "  },",
+      "  { handleUnknownErrors: true, log: true }",
+      ");",
+    ],
+  },
+  workers: {
+    pkg: "@wthek/workers-middleware",
+    lines: [
+      'import { KitWorkersMiddleware } from "@wthek/workers-middleware";',
+      'import { NotFoundError } from "http-error-kit";',
+      "",
+      "export default {",
+      "  fetch: KitWorkersMiddleware(",
+      "    async () => {",
+      '      throw new NotFoundError("Worker route not found");',
+      "    },",
+      "    { handleUnknownErrors: true, log: true }",
+      "  ),",
+      "};",
+    ],
+  },
+  elysia: {
+    pkg: "@wthek/elysia-middleware",
+    lines: [
+      'import { Elysia } from "elysia";',
+      'import { KitElysiaMiddleware } from "@wthek/elysia-middleware";',
+      "",
+      "const app = new Elysia();",
+      "KitElysiaMiddleware(app, { handleUnknownErrors: true, log: true });",
+    ],
+  },
+  oak: {
+    pkg: "@wthek/oak-middleware",
+    lines: [
+      'import { Application } from "jsr:@oak/oak";',
+      'import { KitOakMiddleware } from "npm:@wthek/oak-middleware";',
+      "",
+      "const app = new Application();",
+      "app.use(KitOakMiddleware({ handleUnknownErrors: true, log: true }));",
+    ],
+  },
+  graphql: {
+    pkg: "@wthek/graphql-error-formatter",
+    lines: [
+      'import { ApolloServer } from "@apollo/server";',
+      'import { formatGraphQLError } from "@wthek/graphql-error-formatter";',
+      "",
+      "const server = new ApolloServer({",
+      "  typeDefs,",
+      "  resolvers,",
+      "  formatError: (formattedError, error) =>",
+      "    formatGraphQLError(formattedError, error, { maskUnknownErrors: true, log: true }),",
+      "});",
+    ],
+  },
+  trpc: {
+    pkg: "@wthek/trpc-transformer",
+    lines: [
+      'import { TRPCError } from "@trpc/server";',
+      'import { toTRPCErrorShape } from "@wthek/trpc-transformer";',
+      "",
+      "const shape = toTRPCErrorShape(error);",
+      "if (shape) {",
+      "  throw new TRPCError({ code: shape.code, message: shape.message, cause: error });",
+      "}",
+    ],
+  },
+  connect: {
+    pkg: "@wthek/connect-interceptor",
+    lines: [
+      'import { KitConnectInterceptor } from "@wthek/connect-interceptor";',
+      "",
+      "const interceptors = [",
+      "  KitConnectInterceptor({ handleUnknownErrors: true, log: true }),",
+      "];",
+    ],
+  },
+};
+
+const FRAMEWORK_ALIASES: Record<string, SupportedFramework> = {
+  fastify: "fastify",
+  hono: "hono",
+  koa: "koa",
+  nestjs: "nestjs",
+  nest: "nestjs",
+  restify: "restify",
+  nextjs: "nextjs",
+  next: "nextjs",
+  workers: "workers",
+  cloudflare: "workers",
+  elysia: "elysia",
+  bun: "elysia",
+  oak: "oak",
+  deno: "oak",
+  graphql: "graphql",
+  apollo: "graphql",
+  trpc: "trpc",
+  connect: "connect",
+  connectrpc: "connect",
+  grpc: "connect",
+};
+
+/**
  * Normalizes input framework name to a SupportedFramework.
  */
 const normalizeFramework = (input: string): SupportedFramework => {
   const lower = input.trim().toLowerCase();
-  if (lower === "fastify") return "fastify";
-  if (lower === "hono") return "hono";
-  if (lower === "koa") return "koa";
-  if (lower === "nestjs" || lower === "nest") return "nestjs";
-  if (lower === "restify") return "restify";
-  return "express";
+  return FRAMEWORK_ALIASES[lower] ?? "express";
 };
 
 /**
@@ -268,25 +393,30 @@ export const getFrameworkRecipe = (
 
   let recipeData: { code: string; packages: string[] };
 
-  switch (targetFramework) {
-    case "fastify":
-      recipeData = getFastifyRecipe(targetValidator);
-      break;
-    case "hono":
-      recipeData = getHonoRecipe(targetValidator);
-      break;
-    case "koa":
-      recipeData = getKoaRecipe(targetValidator);
-      break;
-    case "nestjs":
-      recipeData = getNestJsRecipe(targetValidator);
-      break;
-    case "restify":
-      recipeData = getRestifyRecipe(targetValidator);
-      break;
-    default:
-      recipeData = getExpressRecipe(targetValidator);
-      break;
+  const phase4 = PHASE4_RECIPES[targetFramework];
+  if (phase4) {
+    recipeData = buildSimpleRecipe(phase4.pkg, phase4.lines, targetValidator);
+  } else {
+    switch (targetFramework) {
+      case "fastify":
+        recipeData = getFastifyRecipe(targetValidator);
+        break;
+      case "hono":
+        recipeData = getHonoRecipe(targetValidator);
+        break;
+      case "koa":
+        recipeData = getKoaRecipe(targetValidator);
+        break;
+      case "nestjs":
+        recipeData = getNestJsRecipe(targetValidator);
+        break;
+      case "restify":
+        recipeData = getRestifyRecipe(targetValidator);
+        break;
+      default:
+        recipeData = getExpressRecipe(targetValidator);
+        break;
+    }
   }
 
   const instructions = [

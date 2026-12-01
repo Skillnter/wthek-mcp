@@ -58,7 +58,7 @@ export const createWthekMcpServer = (): McpServer => {
       framework: z
         .string()
         .describe(
-          "Web framework name: express, fastify, hono, koa, nestjs, restify"
+          "Web framework or protocol name: express, fastify, hono, koa, nestjs, restify, nextjs, workers, elysia, oak, graphql, trpc, connect"
         ),
       validator: z
         .string()

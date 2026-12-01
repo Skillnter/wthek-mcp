@@ -7,7 +7,14 @@ export type SupportedFramework =
   | "hono"
   | "koa"
   | "nestjs"
-  | "restify";
+  | "restify"
+  | "nextjs"
+  | "workers"
+  | "elysia"
+  | "oak"
+  | "graphql"
+  | "trpc"
+  | "connect";
 
 /**
  * Supported schema validation libraries for @wthek companion transformers.
