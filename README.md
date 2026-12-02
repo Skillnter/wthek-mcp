@@ -2,7 +2,7 @@
 
 **Local Model Context Protocol (MCP) server providing AI coding agents with error diagnostics, HTTP standards, and verified framework recipes.**
 
-A lightweight, production-grade MCP server built for AI coding agents ([Claude Desktop][claude-desktop], [Cursor][cursor], [Antigravity][antigravity], etc.). Empowers agents to audit source code for error anti-patterns, resolve exact RFC status codes and headers, and generate verified `@wthek` error-handling setups for Express, Fastify, Hono, Koa, NestJS, and Restify.
+A lightweight, production-grade MCP server built for AI coding agents ([Claude Desktop][claude-desktop], [Cursor][cursor], [Antigravity][antigravity], etc.). Empowers agents to audit source code for error anti-patterns, resolve exact RFC status codes and headers, and generate verified `@wthek` error-handling setups for Express, Fastify, Hono, Koa, NestJS, Restify, Next.js, Cloudflare Workers, Elysia (Bun), Oak (Deno), GraphQL, tRPC, and ConnectRPC.
 
 > 💡 **What the HEK?! AI agents hallucinating error-handling packages or writing manual `res.status(500).json()` calls?** `@wthek/mcp` runs locally alongside your AI editor over standard input/output (`stdio`), giving models deterministic tools to look up HTTP standards, generate copy-paste framework recipes, and audit source code before deploying to production.
 
@@ -10,6 +10,7 @@ A lightweight, production-grade MCP server built for AI coding agents ([Claude D
 [![MCP Registry](https://img.shields.io/badge/MCP%20Registry-io.github.Skillnter%2Fwthek--mcp-blue?logo=modelcontextprotocol)](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.Skillnter/wthek-mcp)
 [![MCP Server](https://badge.mcpx.dev?type=server&features=tools)](https://modelcontextprotocol.io)
 [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_MCP_Server-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=wthek-mcp&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22%40wthek%2Fmcp%22%5D%7D)
+[![WTHek MCP on mcprush](https://mcprush.com/badge/wthek-mcp/score.svg)](https://mcprush.com/to/wthek-mcp?ref=himanshubansal)
 ---
 ![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/skillnter/wthek-mcp/main.yml)
 [![npm version](https://img.shields.io/npm/v/%40wthek%2Fmcp?color=brightgreen)](https://www.npmjs.com/package/%40wthek%2Fmcp)
@@ -22,6 +23,10 @@ A lightweight, production-grade MCP server built for AI coding agents ([Claude D
 ![npm](https://img.shields.io/npm/dy/%40wthek%2Fmcp)
 ![NPM Type Definitions](https://img.shields.io/npm/types/%40wthek%2Fmcp)
 [![Bundle Size](https://img.shields.io/bundlephobia/minzip/%40wthek%2Fmcp)](https://bundlephobia.com/package/%40wthek%2Fmcp)
+![Node.js](https://img.shields.io/badge/Node.js-339933?logo=nodedotjs&logoColor=white)
+![RFC 9110](https://img.shields.io/badge/RFC%209110-HTTP%20Semantics-6366f1)
+![RFC 9457](https://img.shields.io/badge/RFC%209457-Problem%20Details-6366f1)
+[![Docs](https://img.shields.io/badge/Docs-wthek.dev-0ea5e9)](https://skillnter.github.io/wthek-dev/)
 [![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-121013?logo=github&logoColor=white)](https://skillnter.github.io/wthek-mcp/)
 [![Github Sponsors](https://img.shields.io/badge/GitHub%20Sponsors-30363D?&logo=GitHub-Sponsors&logoColor=EA4AAA)](https://github.com/sponsors/Skillnter)
 [![Open Collective](https://img.shields.io/badge/Open%20Collective-3385FF?logo=open-collective&logoColor=white)](https://opencollective.com/skillnter)
@@ -35,7 +40,7 @@ A lightweight, production-grade MCP server built for AI coding agents ([Claude D
 
 - **Automated Anti-Pattern Auditing (`audit_error_handling`)** – Detects manual status mutations, swallowed exceptions, missing `headersSent` guards, and generic `throw new Error()` in routes.
 - **RFC Standards & Header Lookup (`lookup_http_status`)** – Resolves exact RFC status code numbers, names, descriptions, standard headers (`WWW-Authenticate`, `Allow`, `Retry-After`), and import statements.
-- **Hallucination-Free Recipes (`get_framework_recipe`)** – Supplies agents with verified, copy-paste error handling recipes for Express, Fastify, Hono, Koa, NestJS, and Restify paired with validation companion libraries (Zod, TypeBox, Valibot).
+- **Hallucination-Free Recipes (`get_framework_recipe`)** – Supplies agents with verified, copy-paste error handling recipes for Express, Fastify, Hono, Koa, NestJS, Restify, Next.js, Cloudflare Workers, Elysia (Bun), Oak (Deno), GraphQL, tRPC, and ConnectRPC paired with validation companion libraries (Zod, TypeBox, Valibot).
 - **Zero Configuration via npx** – Ready to run out of the box via `npx @wthek/mcp` in any MCP-compliant editor.
 - **Standard Protocol Compliance** – Built on `@modelcontextprotocol/sdk` utilizing standard input/output (`stdio`) transport.
 - **Standalone Programmatic Tools** – Tools can be consumed as an MCP server or imported directly as pure utility functions in custom Node.js agent pipelines.
@@ -332,6 +337,13 @@ The WTHek ecosystem continues to grow with new extensions to simplify error hand
 - [`@wthek/koa-middleware`][wthek-koa] – Robust error middleware for Koa.
 - [`@wthek/nestjs-middleware`][wthek-nestjs] – NestJS global exception filter for `http-error-kit`.
 - [`@wthek/restify-middleware`][wthek-restify] – Centralized error-handling for Restify.
+- [`@wthek/next-error-handler`][wthek-next] – Next.js App Router & Server Actions error handler.
+- [`@wthek/workers-middleware`][wthek-workers] – Cloudflare Workers & Web Fetch API error middleware.
+- [`@wthek/elysia-middleware`][wthek-elysia] – Bun & Elysia.js error middleware.
+- [`@wthek/oak-middleware`][wthek-oak] – Deno & Oak error middleware.
+- [`@wthek/graphql-error-formatter`][wthek-graphql] – Apollo Server & GraphQL Yoga error formatter.
+- [`@wthek/trpc-transformer`][wthek-trpc] – Bidirectional tRPC & `http-error-kit` error transformer.
+- [`@wthek/connect-interceptor`][wthek-connect] – ConnectRPC & gRPC error interceptor.
 - [`@wthek/zod-transformer`][wthek-zod] – Transform Zod errors into `http-error-kit` errors.
 - [`@wthek/valibot-transformer`][wthek-valibot] – Transform Valibot validation errors into `http-error-kit` errors.
 - [`@wthek/typebox-transformer`][wthek-typebox] – Transform TypeBox errors into `http-error-kit` errors.
@@ -392,6 +404,13 @@ You can also use the following cryptocurrency addresses:
 [wthek-koa]: https://www.npmjs.com/package/@wthek/koa-middleware
 [wthek-nestjs]: https://www.npmjs.com/package/@wthek/nestjs-middleware
 [wthek-restify]: https://www.npmjs.com/package/@wthek/restify-middleware
+[wthek-next]: https://www.npmjs.com/package/@wthek/next-error-handler
+[wthek-workers]: https://www.npmjs.com/package/@wthek/workers-middleware
+[wthek-elysia]: https://www.npmjs.com/package/@wthek/elysia-middleware
+[wthek-oak]: https://www.npmjs.com/package/@wthek/oak-middleware
+[wthek-graphql]: https://www.npmjs.com/package/@wthek/graphql-error-formatter
+[wthek-trpc]: https://www.npmjs.com/package/@wthek/trpc-transformer
+[wthek-connect]: https://www.npmjs.com/package/@wthek/connect-interceptor
 [wthek-zod]: https://www.npmjs.com/package/@wthek/zod-transformer
 [wthek-valibot]: https://www.npmjs.com/package/@wthek/valibot-transformer
 [wthek-typebox]: https://www.npmjs.com/package/@wthek/typebox-transformer
