@@ -40,7 +40,8 @@ A lightweight, production-grade MCP server built for AI coding agents ([Claude D
 
 - **Automated Anti-Pattern Auditing (`audit_error_handling`)** – Detects manual status mutations, swallowed exceptions, missing `headersSent` guards, and generic `throw new Error()` in routes.
 - **RFC Standards & Header Lookup (`lookup_http_status`)** – Resolves exact RFC status code numbers, names, descriptions, standard headers (`WWW-Authenticate`, `Allow`, `Retry-After`), and import statements.
-- **Hallucination-Free Recipes (`get_framework_recipe`)** – Supplies agents with verified, copy-paste error handling recipes for Express, Fastify, Hono, Koa, NestJS, Restify, Next.js, Cloudflare Workers, Elysia (Bun), Oak (Deno), GraphQL, tRPC, and ConnectRPC paired with validation companion libraries (Zod, TypeBox, Valibot).
+- **Integration Discovery (`list_supported_integrations`)** – Lists supported frameworks, validators, aliases and packages so agents never have to guess valid arguments.
+- **Hallucination-Free Recipes (`get_framework_recipe`)** – Supplies agents with verified, copy-paste error handling recipes for Express, Fastify, Hono, Koa, NestJS, Restify, Next.js, Cloudflare Workers, Elysia (Bun), Oak (Deno), GraphQL, tRPC, ConnectRPC, MCP servers and MCP clients paired with validation companion libraries (Zod, TypeBox, Valibot).
 - **Zero Configuration via npx** – Ready to run out of the box via `npx @wthek/mcp` in any MCP-compliant editor.
 - **Standard Protocol Compliance** – Built on `@modelcontextprotocol/sdk` utilizing standard input/output (`stdio`) transport.
 - **Standalone Programmatic Tools** – Tools can be consumed as an MCP server or imported directly as pure utility functions in custom Node.js agent pipelines.
@@ -58,6 +59,7 @@ A lightweight, production-grade MCP server built for AI coding agents ([Claude D
   - [1. `lookup_http_status`](#1-lookup_http_status)
   - [2. `get_framework_recipe`](#2-get_framework_recipe)
   - [3. `audit_error_handling`](#3-audit_error_handling)
+  - [4. `list_supported_integrations`](#4-list_supported_integrations)
 - [Programmatic Usage](#programmatic-usage)
   - [Starting the MCP Server in Code](#starting-the-mcp-server-in-code)
   - [Direct Tool Execution](#direct-tool-execution)
@@ -129,14 +131,34 @@ Add to your workspace or user MCP configuration file:
 
 ## Available MCP Tools
 
-Once connected, your AI coding agent has direct access to the following 3 diagnostic tools:
+Once connected, your AI coding agent has direct access to the following 4 tools. All of them are read-only, deterministic and run fully offline: they are marked with the MCP `readOnlyHint`, `idempotentHint` and `openWorldHint: false` annotations, and each declares an output schema so agents know the shape of the result in advance.
+
+Invalid or unsupported input never produces a raw exception. The tool returns an error result (`isError: true`) whose message explains what went wrong and lists the valid options. Error results are built with [`@wthek/mcp-error-formatter`][wthek-formatter], so they also carry structured metadata in `_meta.error` that agents can read without parsing the text:
+
+```json
+{
+  "isError": true,
+  "content": [{ "type": "text", "text": "Unsupported framework \"remix\". Supported frameworks: ..." }],
+  "_meta": {
+    "error": {
+      "category": "VALIDATION",
+      "code": -32602,
+      "status": 422,
+      "retryable": false,
+      "recoveryHint": "Call list_supported_integrations for valid names, then retry with one of them."
+    }
+  }
+}
+```
 
 ### 1. `lookup_http_status`
 
-Provides RFC metadata, recommended headers, and exact `http-error-kit` class imports for any HTTP status code or name.
+Provides RFC metadata, recommended headers, and exact `http-error-kit` class imports for any HTTP status code, status name or error class name.
 
 **Input Arguments:**
-* `query` (`string`, required): Status code number (e.g. `"404"`) or name (e.g. `"NOT_FOUND"`, `"too many requests"`).
+* `query` (`string`, required): Status code number (e.g. `"404"`), name (e.g. `"NOT_FOUND"`, `"too many requests"`), or `http-error-kit` class name for reverse lookup (e.g. `"NotFoundError"`). Matching is exact after normalising case and spacing.
+
+**Unknown input:** returns an error result explaining why. Unregistered codes are classified by range, e.g. `"299"` → *"299 is not a registered HTTP status code. By its range it is a success (2xx) code…"*.
 
 **Example Agent Output:**
 
@@ -161,8 +183,13 @@ Provides RFC metadata, recommended headers, and exact `http-error-kit` class imp
 Retrieves a verified, production-ready `@wthek` error handling recipe for a specific web framework and optional validator.
 
 **Input Arguments:**
-* `framework` (`string`, required): Web framework name (`"express"`, `"fastify"`, `"hono"`, `"koa"`, `"nestjs"`, `"restify"`).
+* `framework` (`string`, required): `"express"`, `"fastify"`, `"hono"`, `"koa"`, `"nestjs"`, `"restify"`, `"nextjs"`, `"workers"`, `"elysia"`, `"oak"`, `"graphql"`, `"trpc"`, `"connect"`, `"mcp"` or `"mcp-client"`. Case-insensitive; aliases such as `"next"`, `"nest"`, `"cloudflare"`, `"bun"`, `"deno"`, `"apollo"`, `"grpc"`, `"mcp-server"` and `"mcp-gateway"` are accepted.
+  * **Protocol integrations:** `"mcp"` and `"mcp-client"` are not web frameworks; they cover MCP traffic.
+    * `"mcp"`: errors thrown inside your own MCP server's tools become MCP tool results with `toMcpToolResult`.
+    * `"mcp-client"`: an API that calls an MCP server or agent turns failed calls into HTTP errors with `fromMcpError` (user-fixable errors keep their status; upstream failures become 502, 503 or 504). Use it together with the recipe for that API's web framework, whose middleware sends the HTTP response; the recipe's steps say so.
 * `validator` (`string`, optional): Schema validation library (`"zod"`, `"typebox"`, `"valibot"`).
+
+**Unsupported input:** an unknown framework or validator returns an error result listing the supported options. Nothing is substituted. Use `list_supported_integrations` to discover valid names first.
 
 **Example Agent Output:**
 
@@ -212,6 +239,31 @@ Audits source code snippets for common error-handling anti-patterns and suggests
       "severity": "high",
       "suggestion": "Throw structured http-error-kit classes (e.g. NotFoundError, BadRequestError) and delegate serialization to @wthek middleware."
     }
+  ]
+}
+```
+
+---
+
+### 4. `list_supported_integrations`
+
+Lists every framework and validation library supported by `get_framework_recipe`, with accepted aliases and the `@wthek` package each one uses. Lets agents discover valid arguments instead of guessing.
+
+**Input Arguments:** none.
+
+**Example Agent Output (abbreviated):**
+
+```json
+{
+  "frameworks": [
+    { "name": "express", "aliases": [], "package": "@wthek/express-middleware" },
+    { "name": "nextjs", "aliases": ["next"], "package": "@wthek/next-error-handler" },
+    { "name": "workers", "aliases": ["cloudflare"], "package": "@wthek/workers-middleware" }
+  ],
+  "validators": [
+    { "name": "typebox", "aliases": ["type-box"], "package": "@wthek/typebox-transformer" },
+    { "name": "valibot", "aliases": [], "package": "@wthek/valibot-transformer" },
+    { "name": "zod", "aliases": [], "package": "@wthek/zod-transformer" }
   ]
 }
 ```
@@ -274,10 +326,19 @@ console.log(report.issues[0].suggestion);
 | `lookupHttpStatus(query)` | Function | Looks up HTTP status code metadata, RFC links, and snippets | `IHttpStatusLookupResult` |
 | `getFrameworkRecipe(framework, validator?)` | Function | Generates verified framework error-handling recipes | `IFrameworkRecipeResult` |
 | `auditErrorHandling(code)` | Function | Scans code snippets for error anti-patterns | `IAuditResult` |
+| `listSupportedIntegrations()` | Function | Lists supported frameworks and validators with aliases and packages | `ISupportedIntegrations` |
+| `resolveFramework(name)` | Function | Resolves a framework name or alias; `undefined` if unsupported | `SupportedFramework \| undefined` |
+| `resolveValidator(name)` | Function | Resolves a validator name or alias; `undefined` if unsupported | `SupportedValidator \| undefined` |
+| `describeUnknownStatusQuery(query)` | Function | Explains why a status query did not resolve, classifying unregistered codes by range | `string` |
 | `STATUS_CLASS_MAP` | Constant | Maps numeric status codes to `http-error-kit` class names | `Record<number, string>` |
 | `STATUS_HEADERS_MAP` | Constant | Maps status codes to recommended protocol headers | `Record<number, string[]>` |
 | `AUDIT_RULES` | Constant | Active rule definitions and regular expression patterns | `IAuditRuleDefinition[]` |
 | `COMPANION_TRANSFORMERS` | Constant | Validation companion package mapping dictionary | `Record<string, string>` |
+| `FRAMEWORK_ALIASES` | Constant | Accepted framework names and aliases | `Record<string, SupportedFramework>` |
+| `FRAMEWORK_PACKAGES` | Constant | Primary `@wthek` package for each framework | `Record<SupportedFramework, string>` |
+| `VALIDATOR_ALIASES` | Constant | Accepted validator names and aliases | `Record<string, SupportedValidator>` |
+
+> `lookupHttpStatus` throws for input it cannot resolve, and `getFrameworkRecipe` falls back to Express for unknown frameworks; both are unchanged for compatibility. Use `describeUnknownStatusQuery`, `resolveFramework` and `resolveValidator` to detect unsupported input first, as the MCP tools do.
 
 ---
 
@@ -291,6 +352,9 @@ import type {
   IAuditRuleDefinition,
   IFrameworkRecipeResult,
   IHttpStatusLookupResult,
+  ISupportedFramework,
+  ISupportedIntegrations,
+  ISupportedValidator,
   SupportedFramework,
   SupportedValidator,
 } from "@wthek/mcp";
@@ -298,8 +362,11 @@ import type {
 import {
   AUDIT_RULES,
   COMPANION_TRANSFORMERS,
+  FRAMEWORK_ALIASES,
+  FRAMEWORK_PACKAGES,
   STATUS_CLASS_MAP,
   STATUS_HEADERS_MAP,
+  VALIDATOR_ALIASES,
 } from "@wthek/mcp";
 ```
 

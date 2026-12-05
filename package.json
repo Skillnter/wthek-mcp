@@ -1,6 +1,6 @@
 {
   "name": "@wthek/mcp",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "mcpName": "io.github.Skillnter/wthek-mcp",
   "description": "Model Context Protocol (MCP) server for @wthek and http-error-kit. Provides AI coding agents with tools to audit error handling, look up HTTP standards, and retrieve verified framework recipes.",
   "main": "dist/index.js",
@@ -21,6 +21,7 @@
   },
   "scripts": {
     "test": "jest --config jest.config.ts",
+    "prebuild": "node scripts/sync-version.mjs",
     "build": "tsc --build",
     "coverage": "jest --coverage --config jest.config.ts",
     "lint": "eslint src/",
@@ -59,8 +60,9 @@
   "homepage": "https://github.com/Skillnter/wthek-mcp#readme",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.0",
+    "@wthek/mcp-error-formatter": "^1.1.1",
     "http-error-kit": "^1.5.0",
-    "http-response-status-code": "^1.9.0",
+    "http-response-status-code": "^1.11.0",
     "zod": "^3.24.0"
   },
   "devDependencies": {
@@ -76,7 +78,9 @@
     "typescript": "^5.7.3"
   },
   "publishConfig": {
-    "@skillnter:registry": "https://npm.pkg.github.com/"
+    "@skillnter:registry": "https://npm.pkg.github.com/",
+    "access": "public",
+    "provenance": true
   },
   "files": [
     "dist/**/*.js",

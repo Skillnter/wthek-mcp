@@ -113,4 +113,41 @@ describe("*** Testing getFrameworkRecipe ***", () => {
     expect(recipe.validator).toBeUndefined();
     expect(recipe.packages).toEqual(["@wthek/express-middleware", "http-error-kit"]);
   });
+
+  it("should return the MCP server recipe using toMcpToolResult", () => {
+    for (const name of ["mcp", "MCP-Server", "modelcontextprotocol"]) {
+      const recipe = getFrameworkRecipe(name);
+      expect(recipe.framework).toBe("mcp");
+      expect(recipe.packages).toEqual(["@wthek/mcp-error-formatter", "http-error-kit"]);
+      expect(recipe.code).toContain("return toMcpToolResult(err);");
+      expect(recipe.description).toMatch(/^Error handling for MCP server tools/);
+      expect(recipe.instructions[1]).toContain("toMcpToolResult(err)");
+    }
+    expect(getFrameworkRecipe("mcp", "zod").packages).toContain("@wthek/zod-transformer");
+  });
+
+  it("should return the MCP client recipe using fromMcpError", () => {
+    for (const name of ["mcp-client", "mcp-gateway"]) {
+      const recipe = getFrameworkRecipe(name);
+      expect(recipe.framework).toBe("mcp-client");
+      expect(recipe.packages[0]).toBe("@wthek/mcp-error-formatter");
+      expect(recipe.code).toContain("throw fromMcpError(result);");
+      expect(recipe.code).toContain("throw fromMcpError(err);");
+      expect(recipe.description).toContain("Not a web framework");
+      expect(recipe.instructions).toHaveLength(4);
+      expect(recipe.instructions[1]).toMatch(/^2\. Call get_framework_recipe for your web framework/);
+    }
+  });
+
+  it("should use the generic description and steps for web frameworks", () => {
+    const recipe = getFrameworkRecipe("express", "zod");
+    expect(recipe.description).toBe(
+      "Production-ready @wthek error handling setup for express with zod."
+    );
+    expect(recipe.instructions).toEqual([
+      "1. Install dependencies: npm install @wthek/express-middleware @wthek/zod-express-interceptor http-error-kit zod",
+      "2. Copy and adapt the recipe code into your application entrypoint.",
+      "3. Throw named error classes (e.g. NotFoundError, BadRequestError) inside route handlers.",
+    ]);
+  });
 });

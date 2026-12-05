@@ -3,7 +3,7 @@
 > Model Context Protocol (MCP) server for @wthek and http-error-kit.
 
 ## Overview
-`@wthek/mcp` is a lightweight, local Model Context Protocol (MCP) server running over standard input/output (`stdio`). It equips AI coding agents (Claude Desktop, Cursor, Antigravity, Devin, Copilot) with deterministic diagnostic tools to audit error-handling patterns, resolve RFC HTTP status codes, and generate verified, copy-paste framework recipes for Express, Fastify, Hono, Koa, NestJS, and Restify.
+`@wthek/mcp` is a lightweight, local Model Context Protocol (MCP) server running over standard input/output (`stdio`). It equips AI coding agents (Claude Desktop, Cursor, Antigravity, Devin, Copilot) with deterministic diagnostic tools to audit error-handling patterns, resolve RFC HTTP status codes, and generate verified, copy-paste framework recipes for Express, Fastify, Hono, Koa, NestJS, Restify, Next.js, Cloudflare Workers, Elysia, Oak, GraphQL, tRPC, ConnectRPC, MCP servers and MCP clients. All tools are read-only, deterministic and offline; invalid input returns an explanatory error result listing valid options, with structured `_meta.error` metadata (category, code, status, retryable, recoveryHint) built by `@wthek/mcp-error-formatter`.
 
 ## Installation & Running
 
@@ -47,20 +47,28 @@ npm install @wthek/mcp http-error-kit http-response-status-code
 
 ### 1. `lookup_http_status`
 Looks up RFC standards, descriptions, error class names, and recommended headers.
-- **Parameters**: `query` (string, e.g. "404", "NOT_FOUND", "422")
+- **Parameters**: `query` (string, e.g. "404", "NOT_FOUND", "not found", or class name "NotFoundError" for reverse lookup)
+- **Unknown input**: error result explaining why; unregistered codes such as 299 are classified by range.
 - **Returns**: Status code metadata including numeric code, name, description, recommended headers, and `@wthek` import suggestions.
 
 ### 2. `get_framework_recipe`
 Provides verified setup recipes and package lists for web frameworks and validation libraries.
 - **Parameters**:
-  - `framework` (string: "express" | "fastify" | "hono" | "koa" | "nestjs" | "restify")
+  - `framework` (string: "express" | "fastify" | "hono" | "koa" | "nestjs" | "restify" | "nextjs" | "workers" | "elysia" | "oak" | "graphql" | "trpc" | "connect" | "mcp" | "mcp-client"; case-insensitive, aliases like "next", "cloudflare", "nest", "mcp-server", "mcp-gateway" accepted. "mcp" and "mcp-client" are protocol integrations, not web frameworks: "mcp" for errors in your own MCP server's tools (`toMcpToolResult`), "mcp-client" for an API calling an MCP server or agent (`fromMcpError`), used together with the recipe for that API's web framework)
   - `validator` (optional string: "zod" | "typebox" | "valibot")
 - **Returns**: Required npm packages and full copy-paste TypeScript setup.
+- **Unsupported input**: error result listing valid options; nothing is substituted. Call `list_supported_integrations` first if unsure.
 
 ### 3. `audit_error_handling`
 Audits source code for common error handling anti-patterns.
 - **Parameters**: `code` (string: source code to analyze)
 - **Returns**: List of detected anti-patterns, severities, descriptions, and `@wthek` remediation recommendations.
+- **Note**: fast pattern-based heuristic, not an AST parser; an empty result means no known pattern matched, not that the code is correct.
+
+### 4. `list_supported_integrations`
+Lists supported frameworks and validators with accepted aliases and their `@wthek` packages.
+- **Parameters**: none
+- **Returns**: `{ frameworks: [{ name, aliases, package }], validators: [{ name, aliases, package }] }`
 
 ## Programmatic Usage
 All tools can also be imported directly in TypeScript / JavaScript:
