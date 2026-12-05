@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { createWthekMcpServer } from "../src";
 import { startServer } from "../src/bin";
+import { VERSION } from "../src/version";
 
 describe("*** Testing createWthekMcpServer and tools ***", () => {
   it("should create and return an McpServer instance with registered tools", () => {
@@ -12,6 +13,105 @@ describe("*** Testing createWthekMcpServer and tools ***", () => {
     expect(tools).toHaveProperty("lookup_http_status");
     expect(tools).toHaveProperty("get_framework_recipe");
     expect(tools).toHaveProperty("audit_error_handling");
+    expect(tools).toHaveProperty("list_supported_integrations");
+  });
+
+  it("should mark every tool as read-only, idempotent and offline with a title and output schema", () => {
+    const tools = (createWthekMcpServer() as any)._registeredTools;
+
+    for (const name of Object.keys(tools)) {
+      expect(tools[name].annotations).toEqual(
+        expect.objectContaining({
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false,
+          readOnlyHint: true,
+        })
+      );
+      expect(tools[name].title).toBeTruthy();
+      expect(tools[name].outputSchema).toBeDefined();
+      expect(tools[name].description).toMatch(/Read-only|in memory only/);
+    }
+  });
+
+  it("should report the package version", () => {
+    const { version } = require("../package.json");
+    const server = createWthekMcpServer() as any;
+    expect(server.server._serverInfo.version).toBe(version);
+  });
+
+  it("should keep the generated version constant in sync with package.json", () => {
+    // If this fails, run: node scripts/sync-version.js
+    const { version } = require("../package.json");
+    expect(VERSION).toBe(version);
+  });
+
+  it("should return structured content matching the text result", async () => {
+    const handler = (createWthekMcpServer() as any)._registeredTools["lookup_http_status"].handler;
+    const result = await handler({ query: "NotFoundError" });
+
+    expect(result.isError).toBeUndefined();
+    expect(result.structuredContent.code).toBe(404);
+    expect(JSON.parse(result.content[0].text)).toEqual(result.structuredContent);
+  });
+
+  it("should explain unknown status queries instead of failing", async () => {
+    const handler = (createWthekMcpServer() as any)._registeredTools["lookup_http_status"].handler;
+
+    const unregistered = await handler({ query: "299" });
+    expect(unregistered.isError).toBe(true);
+    expect(unregistered.content[0].text).toContain("success (2xx)");
+    expect(unregistered.content[0].text).not.toContain("[HTTP");
+    expect(unregistered._meta.error).toEqual(
+      expect.objectContaining({
+        category: "VALIDATION",
+        code: -32602,
+        retryable: false,
+        status: 422,
+      })
+    );
+    expect(unregistered._meta.error.recoveryHint).toContain("3-digit status code");
+
+    const unknown = await handler({ query: "teapot please" });
+    expect(unknown.isError).toBe(true);
+    expect(unknown.content[0].text).toContain("does not match");
+  });
+
+  it("should reject unsupported frameworks and validators with the valid options", async () => {
+    const handler = (createWthekMcpServer() as any)._registeredTools["get_framework_recipe"].handler;
+
+    const framework = await handler({ framework: "remix", validator: "" });
+    expect(framework.isError).toBe(true);
+    expect(framework.content[0].text).toContain('Unsupported framework "remix"');
+    expect(framework.content[0].text).toContain("nextjs (next)");
+    expect(framework._meta.error.category).toBe("VALIDATION");
+    expect(framework._meta.error.recoveryHint).toContain("list_supported_integrations");
+
+    const validator = await handler({ framework: "express", validator: " yup " });
+    expect(validator.isError).toBe(true);
+    expect(validator.content[0].text).toContain('Unsupported validator "yup"');
+    expect(validator.content[0].text).toContain("zod");
+  });
+
+  it("should accept aliases and an empty validator", async () => {
+    const handler = (createWthekMcpServer() as any)._registeredTools["get_framework_recipe"].handler;
+    const result = await handler({ framework: "Next", validator: "" });
+
+    expect(result.isError).toBeUndefined();
+    expect(result.structuredContent.framework).toBe("nextjs");
+    expect(result.structuredContent.validator).toBeUndefined();
+  });
+
+  it("should execute list_supported_integrations tool handler", async () => {
+    const handler = (createWthekMcpServer() as any)._registeredTools["list_supported_integrations"].handler;
+    const result = await handler({});
+
+    expect(result.structuredContent.frameworks.length).toBe(15);
+    expect(result.structuredContent.validators.map((v: any) => v.name)).toEqual([
+      "typebox",
+      "valibot",
+      "zod",
+    ]);
   });
 
   it("should execute lookup_http_status tool handler", async () => {

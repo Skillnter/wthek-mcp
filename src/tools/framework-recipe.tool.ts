@@ -1,6 +1,11 @@
-import { COMPANION_TRANSFORMERS } from "../constants";
+import {
+  COMPANION_TRANSFORMERS,
+  FRAMEWORK_ALIASES,
+  VALIDATOR_ALIASES,
+} from "../constants";
 import type {
   IFrameworkRecipeResult,
+  IRecipeTemplate,
   SupportedFramework,
   SupportedValidator,
 } from "../interfaces";
@@ -234,9 +239,23 @@ const buildSimpleRecipe = (
   return { code: lines.join("\n"), packages };
 };
 
-const PHASE4_RECIPES: Partial<
-  Record<SupportedFramework, { pkg: string; lines: string[] }>
-> = {
+const DEFAULT_SETUP_STEPS = [
+  "Copy and adapt the recipe code into your application entrypoint.",
+  "Throw named error classes (e.g. NotFoundError, BadRequestError) inside route handlers.",
+];
+
+/**
+ * Numbers the setup steps, starting with the install step.
+ */
+const buildInstructions = (
+  packages: string[],
+  steps: string[] = DEFAULT_SETUP_STEPS
+): string[] => [
+  `1. Install dependencies: npm install ${packages.join(" ")}`,
+  ...steps.map((step, index) => `${index + 2}. ${step}`),
+];
+
+const PHASE4_RECIPES: Partial<Record<SupportedFramework, IRecipeTemplate>> = {
   nextjs: {
     pkg: "@wthek/next-error-handler",
     lines: [
@@ -323,33 +342,73 @@ const PHASE4_RECIPES: Partial<
       "];",
     ],
   },
-};
-
-const FRAMEWORK_ALIASES: Record<string, SupportedFramework> = {
-  fastify: "fastify",
-  hono: "hono",
-  koa: "koa",
-  nestjs: "nestjs",
-  nest: "nestjs",
-  restify: "restify",
-  nextjs: "nextjs",
-  next: "nextjs",
-  workers: "workers",
-  cloudflare: "workers",
-  elysia: "elysia",
-  bun: "elysia",
-  oak: "oak",
-  deno: "oak",
-  graphql: "graphql",
-  apollo: "graphql",
-  trpc: "trpc",
-  connect: "connect",
-  connectrpc: "connect",
-  grpc: "connect",
+  mcp: {
+    description:
+      "Error handling for MCP server tools: thrown http-error-kit errors become MCP tool results with readable text and structured _meta.error metadata",
+    pkg: "@wthek/mcp-error-formatter",
+    steps: [
+      "Wrap each tool handler in try/catch and return toMcpToolResult(err) from the catch.",
+      "Throw named error classes (e.g. NotFoundError, BadRequestError) inside tool handlers.",
+    ],
+    lines: [
+      'import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";',
+      'import { toMcpToolResult } from "@wthek/mcp-error-formatter";',
+      'import { NotFoundError } from "http-error-kit";',
+      'import { z } from "zod";',
+      "",
+      'const server = new McpServer({ name: "my-server", version: "1.0.0" });',
+      "",
+      "server.registerTool(",
+      '  "get_user",',
+      '  { description: "Get a user by id", inputSchema: { id: z.string() } },',
+      "  async ({ id }) => {",
+      "    try {",
+      "      const user = await db.users.find(id);",
+      "      if (!user) throw new NotFoundError(`User ${id} not found`);",
+      '      return { content: [{ type: "text", text: JSON.stringify(user) }] };',
+      "    } catch (err) {",
+      "      // isError result with _meta.error: category, retryable, recoveryHint",
+      "      return toMcpToolResult(err);",
+      "    }",
+      "  },",
+      ");",
+    ],
+  },
+  "mcp-client": {
+    description:
+      "Turns failed MCP tool calls into HTTP errors for an API that calls an MCP server or agent. Not a web framework: use it together with your web framework's recipe, whose middleware sends the HTTP response",
+    pkg: "@wthek/mcp-error-formatter",
+    steps: [
+      "Call get_framework_recipe for your web framework (e.g. express) and set up its middleware; it sends the HTTP response for errors thrown here.",
+      "Wherever your API calls an MCP server or agent, throw fromMcpError(result) when the tool result has isError, and throw fromMcpError(err) in the catch.",
+      "Optional: pass { exposeUpstreamMessage: true } to forward upstream 5xx messages, or passthroughStatuses to change which upstream statuses pass through unchanged.",
+    ],
+    lines: [
+      'import { fromMcpError } from "@wthek/mcp-error-formatter";',
+      "",
+      "// Use inside any route that calls an MCP server or agent; your @wthek",
+      "// middleware turns the thrown error into the HTTP response.",
+      "export async function getUser(id: string) {",
+      "  try {",
+      '    const result = await mcpClient.callTool({ name: "get_user", arguments: { id } });',
+      "    if (result.isError) {",
+      "      // 400/404/409/410/422 pass through; other failures become 502/503/504",
+      "      throw fromMcpError(result);",
+      "    }",
+      "    return result.structuredContent;",
+      "  } catch (err) {",
+      "    // Network failures, timeouts and protocol errors. Errors already",
+      "    // converted above are returned unchanged.",
+      "    throw fromMcpError(err);",
+      "  }",
+      "}",
+    ],
+  },
 };
 
 /**
  * Normalizes input framework name to a SupportedFramework.
+ * Unknown names fall back to Express; use `resolveFramework` to detect them.
  */
 const normalizeFramework = (input: string): SupportedFramework => {
   const lower = input.trim().toLowerCase();
@@ -361,18 +420,17 @@ const normalizeFramework = (input: string): SupportedFramework => {
  */
 const normalizeValidator = (input?: string): SupportedValidator | undefined => {
   if (!input) return undefined;
-  const lower = input.trim().toLowerCase();
-  if (lower === "zod") return "zod";
-  if (lower === "typebox" || lower === "type-box") return "typebox";
-  if (lower === "valibot") return "valibot";
-  return undefined;
+  return VALIDATOR_ALIASES[input.trim().toLowerCase()];
 };
 
 /**
  * Retrieves a verified, production-ready @wthek setup recipe for a specified framework and validator.
  * Eliminates agent hallucination by providing tested package names and copy-paste code.
  *
- * @param {string} framework - Web framework name (express, fastify, hono, koa, nestjs, restify).
+ * Unknown framework names fall back to Express and unknown validators are ignored.
+ * Use `resolveFramework` and `resolveValidator` first to detect unsupported input.
+ *
+ * @param {string} framework - Web framework name or alias (see `listSupportedIntegrations`).
  * @param {string} [validator] - Validation library (zod, valibot, typebox).
  * @returns {IFrameworkRecipeResult} Complete recipe with exact code and packages.
  *
@@ -419,17 +477,13 @@ export const getFrameworkRecipe = (
     }
   }
 
-  const instructions = [
-    `1. Install dependencies: npm install ${recipeData.packages.join(" ")}`,
-    "2. Copy and adapt the recipe code into your application entrypoint.",
-    "3. Throw named error classes (e.g. NotFoundError, BadRequestError) inside route handlers.",
-  ];
+  const instructions = buildInstructions(recipeData.packages, phase4?.steps);
+  const summary =
+    phase4?.description ?? `Production-ready @wthek error handling setup for ${targetFramework}`;
 
   return {
     code: recipeData.code,
-    description: `Production-ready @wthek error handling setup for ${targetFramework}${
-      targetValidator ? ` with ${targetValidator}` : ""
-    }.`,
+    description: `${summary}${targetValidator ? ` with ${targetValidator}` : ""}.`,
     framework: targetFramework,
     instructions,
     packages: recipeData.packages,
