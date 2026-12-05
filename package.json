@@ -21,7 +21,7 @@
   },
   "scripts": {
     "test": "jest --config jest.config.ts",
-    "prebuild": "node scripts/sync-version.js",
+    "prebuild": "node scripts/sync-version.mjs",
     "build": "tsc --build",
     "coverage": "jest --coverage --config jest.config.ts",
     "lint": "eslint src/",
