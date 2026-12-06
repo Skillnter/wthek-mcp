@@ -5,6 +5,7 @@ import {
   VALIDATOR_ALIASES,
 } from "../constants";
 import type {
+  IntegrationKind,
   ISupportedIntegrations,
   SupportedFramework,
   SupportedValidator,
@@ -62,6 +63,7 @@ const aliasesFor = (aliases: Record<string, string>, target: string): string[] =
  * Lists every framework and validator supported by `getFrameworkRecipe`,
  * with accepted aliases and the @wthek npm package each one uses.
  *
+ * @param {IntegrationKind} [kind] - Only fill this list; the other one is returned empty. Both are filled when omitted.
  * @returns {ISupportedIntegrations} Supported frameworks and validators.
  *
  * @example
@@ -70,23 +72,29 @@ const aliasesFor = (aliases: Record<string, string>, target: string): string[] =
  *
  * const { frameworks } = listSupportedIntegrations();
  * console.log(frameworks.map((f) => f.name));
+ *
+ * listSupportedIntegrations("validators").frameworks; // []
  * ```
  */
-export const listSupportedIntegrations = (): ISupportedIntegrations => ({
-  frameworks: (Object.keys(FRAMEWORK_PACKAGES) as SupportedFramework[]).map(
-    (name) => ({
-      aliases: aliasesFor(FRAMEWORK_ALIASES, name),
-      name,
-      package: FRAMEWORK_PACKAGES[name],
-    })
-  ),
-  validators: (Object.keys(COMPANION_TRANSFORMERS) as SupportedValidator[]).map(
-    (name) => ({
-      aliases: aliasesFor(VALIDATOR_ALIASES, name),
-      name,
-      package: COMPANION_TRANSFORMERS[name],
-    })
-  ),
+export const listSupportedIntegrations = (
+  kind?: IntegrationKind
+): ISupportedIntegrations => ({
+  frameworks:
+    kind === "validators"
+      ? []
+      : (Object.keys(FRAMEWORK_PACKAGES) as SupportedFramework[]).map((name) => ({
+          aliases: aliasesFor(FRAMEWORK_ALIASES, name),
+          name,
+          package: FRAMEWORK_PACKAGES[name],
+        })),
+  validators:
+    kind === "frameworks"
+      ? []
+      : (Object.keys(COMPANION_TRANSFORMERS) as SupportedValidator[]).map((name) => ({
+          aliases: aliasesFor(VALIDATOR_ALIASES, name),
+          name,
+          package: COMPANION_TRANSFORMERS[name],
+        })),
 });
 
 /**

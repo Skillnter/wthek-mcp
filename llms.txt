@@ -69,7 +69,7 @@ Audits source code for common error handling anti-patterns.
 
 ### 4. `list_supported_integrations`
 Lists supported frameworks and validators with accepted aliases and their `@wthek` packages.
-- **Parameters**: none
+- **Parameters**: `kind` (optional: "frameworks" | "validators"; omit for both)
 - **Returns**: `{ frameworks: [{ name, aliases, package }], validators: [{ name, aliases, package }] }`
 
 ### 5. `list_http_statuses`

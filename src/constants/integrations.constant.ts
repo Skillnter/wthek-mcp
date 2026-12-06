@@ -1,4 +1,5 @@
 import type {
+  IntegrationKind,
   SupportedFramework,
   SupportedValidator,
 } from "../interfaces/framework-recipe.interface";
@@ -121,3 +122,12 @@ export const SUPPORTED_VALIDATORS = [
   "valibot",
   "typebox",
 ] as const satisfies readonly SupportedValidator[];
+
+/**
+ * Lists `list_supported_integrations` can be limited to.
+ * @constant
+ */
+export const INTEGRATION_KINDS: readonly [IntegrationKind, ...IntegrationKind[]] = [
+  "frameworks",
+  "validators",
+];

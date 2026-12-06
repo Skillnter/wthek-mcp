@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import {
   READ_ONLY_TOOL_ANNOTATIONS,
+  INTEGRATION_KINDS,
   RECOVERY_HINTS,
   STATUS_CLASS_FILTERS,
   SUPPORTED_FRAMEWORKS,
@@ -20,7 +21,7 @@ import {
   resolveFramework,
   resolveValidator,
 } from "./tools";
-import type { StatusClassFilter } from "./interfaces";
+import type { IntegrationKind, StatusClassFilter } from "./interfaces";
 import { registerTool, toolFailure, toolSuccess } from "./utils";
 import { VERSION } from "./version";
 
@@ -292,7 +293,7 @@ export const createWthekMcpServer = (): McpServer => {
     },
   );
 
-  registerTool<Record<string, never>>(
+  registerTool<{ kind?: IntegrationKind }>(
     server,
     "list_supported_integrations",
     {
@@ -301,10 +302,15 @@ export const createWthekMcpServer = (): McpServer => {
         title: "List supported integrations",
       },
       description: [
-        "List every framework and validation library that get_framework_recipe supports, with accepted aliases and the @wthek npm package each one uses. Takes no arguments.",
+        'List every framework and validation library that get_framework_recipe supports, with accepted aliases and the @wthek npm package each one uses. Pass kind ("frameworks" or "validators") to get only that list; the other comes back empty. Omit it for both.',
         "Call this before get_framework_recipe when you are unsure whether a framework is supported or what name to pass. Read-only, works offline.",
       ].join("\n\n"),
-      inputSchema: {},
+      inputSchema: {
+        kind: z
+          .enum(INTEGRATION_KINDS)
+          .optional()
+          .describe('Only list "frameworks" or "validators". Omit to list both.'),
+      },
       outputSchema: {
         frameworks: z
           .array(
@@ -327,7 +333,7 @@ export const createWthekMcpServer = (): McpServer => {
       },
       title: "List supported integrations",
     },
-    async () => toolSuccess(listSupportedIntegrations()),
+    async ({ kind }) => toolSuccess(listSupportedIntegrations(kind)),
   );
 
   registerTool<{ code: string }>(

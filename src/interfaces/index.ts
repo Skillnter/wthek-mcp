@@ -6,6 +6,7 @@ export type {
 } from "./audit-error-handling.interface";
 export type {
   IFrameworkRecipeResult,
+  IntegrationKind,
   IRecipeTemplate,
   ISupportedFramework,
   ISupportedIntegrations,

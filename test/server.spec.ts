@@ -1,3 +1,5 @@
+import { readFileSync } from "fs";
+import { join } from "path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { createWthekMcpServer } from "../src";
 import { startServer } from "../src/bin";
@@ -39,14 +41,14 @@ describe("*** Testing createWthekMcpServer and tools ***", () => {
   });
 
   it("should report the package version", () => {
-    const { version } = require("../package.json");
+    const { version } = JSON.parse(readFileSync(join(__dirname, "..", "package.json"), "utf8"));
     const server = createWthekMcpServer() as any;
     expect(server.server._serverInfo.version).toBe(version);
   });
 
   it("should keep the generated version constant in sync with package.json", () => {
     // If this fails, run: node scripts/sync-version.mjs
-    const { version } = require("../package.json");
+    const { version } = JSON.parse(readFileSync(join(__dirname, "..", "package.json"), "utf8"));
     expect(VERSION).toBe(version);
   });
 
@@ -111,6 +113,10 @@ describe("*** Testing createWthekMcpServer and tools ***", () => {
     const result = await handler({});
 
     expect(result.structuredContent.frameworks.length).toBe(15);
+
+    const validatorsOnly = await handler({ kind: "validators" });
+    expect(validatorsOnly.structuredContent.frameworks).toEqual([]);
+    expect(validatorsOnly.structuredContent.validators).toHaveLength(3);
     expect(result.structuredContent.validators.map((v: any) => v.name)).toEqual([
       "typebox",
       "valibot",

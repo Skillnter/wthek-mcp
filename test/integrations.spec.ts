@@ -1,4 +1,5 @@
 import {
+  INTEGRATION_KINDS,
   FRAMEWORK_ALIASES,
   COMPANION_TRANSFORMERS,
   FRAMEWORK_PACKAGES,
@@ -25,6 +26,17 @@ describe("*** Testing supported integrations ***", () => {
       "connectrpc",
       "grpc",
     ]);
+  });
+
+  it("should list only the requested kind", () => {
+    const frameworksOnly = listSupportedIntegrations("frameworks");
+    expect(frameworksOnly.frameworks).toEqual(listSupportedIntegrations().frameworks);
+    expect(frameworksOnly.validators).toEqual([]);
+
+    const validatorsOnly = listSupportedIntegrations("validators");
+    expect(validatorsOnly.frameworks).toEqual([]);
+    expect(validatorsOnly.validators).toHaveLength(3);
+    expect(INTEGRATION_KINDS).toEqual(["frameworks", "validators"]);
   });
 
   it("should list every validator with its package and aliases", () => {

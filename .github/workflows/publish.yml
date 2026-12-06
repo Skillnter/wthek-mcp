@@ -23,10 +23,14 @@ jobs:
         run: npm install -g npm@latest
       - name: Install dependencies
         run: npm install
+      - name: Lint
+        run: npm run lint
       - name: Build
         run: npm run build
       - name: Test
         run: npm test
+      - name: Verify package
+        run: npm run verify:package
       - name: Stage Publish with Provenance
         run: npm stage publish --provenance --access public
         env:

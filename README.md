@@ -260,7 +260,8 @@ Audits source code snippets for common error-handling anti-patterns and suggests
 
 Lists every framework and validation library supported by `get_framework_recipe`, with accepted aliases and the `@wthek` package each one uses. Lets agents discover valid arguments instead of guessing.
 
-**Input Arguments:** none.
+**Input Arguments:**
+* `kind` (`string`, optional): `"frameworks"` or `"validators"` to get only that list; the other comes back empty. Omit to list both.
 
 **Example Agent Output (abbreviated):**
 
@@ -438,7 +439,7 @@ console.log(setup.recommendedRecipe); // { framework: "express", validator: "zod
 | `lookupHttpStatus(query)` | Function | Looks up HTTP status code metadata, RFC links, and snippets | `IHttpStatusLookupResult` |
 | `getFrameworkRecipe(framework, validator?)` | Function | Generates verified framework error-handling recipes | `IFrameworkRecipeResult` |
 | `auditErrorHandling(code)` | Function | Scans code snippets for error anti-patterns | `IAuditResult` |
-| `listSupportedIntegrations()` | Function | Lists supported frameworks and validators with aliases and packages | `ISupportedIntegrations` |
+| `listSupportedIntegrations(kind?)` | Function | Lists supported frameworks and validators with aliases and packages; `kind` limits it to one list | `ISupportedIntegrations` |
 | `listHttpStatuses(options?)` | Function | Lists registered status codes, optionally by class or only those with an `http-error-kit` class | `IHttpStatusList` |
 | `recommendHttpStatus(situation)` | Function | Recommends error statuses for a situation described in plain words | `IStatusRecommendationResult` |
 | `detectProjectSetup(packageJson)` | Function | Detects framework, validator and missing packages from `package.json` text or object; throws if it is not a JSON object | `IProjectSetupResult` |
@@ -453,6 +454,7 @@ console.log(setup.recommendedRecipe); // { framework: "express", validator: "zod
 | `FRAMEWORK_PACKAGES` | Constant | Primary `@wthek` package for each framework | `Record<SupportedFramework, string>` |
 | `VALIDATOR_ALIASES` | Constant | Accepted validator names and aliases | `Record<string, SupportedValidator>` |
 | `STATUS_SCENARIOS` | Constant | Situations, keywords and confused alternatives used by `recommendHttpStatus` | `IStatusScenario[]` |
+| `INTEGRATION_KINDS` | Constant | Lists `listSupportedIntegrations` can be limited to | `IntegrationKind[]` |
 | `STATUS_CLASS_FILTERS` | Constant | Status classes accepted by `listHttpStatuses` | `StatusClassFilter[]` |
 | `FRAMEWORK_SIGNALS` | Constant | Dependencies that reveal each framework, in priority order | `IPackageSignal<SupportedFramework>[]` |
 | `VALIDATOR_SIGNALS` | Constant | Dependencies that reveal each validator, in priority order | `IPackageSignal<SupportedValidator>[]` |
@@ -474,6 +476,7 @@ import type {
   IFrameworkRecipeResult,
   IHttpStatusList,
   IHttpStatusLookupResult,
+  IntegrationKind,
   IHttpStatusSummary,
   IListHttpStatusesOptions,
   IPackageSignal,
@@ -498,6 +501,7 @@ import {
   FRAMEWORK_ALIASES,
   FRAMEWORK_PACKAGES,
   FRAMEWORK_SIGNALS,
+  INTEGRATION_KINDS,
   STATUS_CLASS_FILTERS,
   STATUS_CLASS_MAP,
   STATUS_HEADERS_MAP,

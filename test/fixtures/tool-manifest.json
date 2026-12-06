@@ -1,0 +1,19 @@
+{
+  "$comment": "Published MCP tools. Removing one is a breaking change for agents: mark it deprecated in a release first, then move it to removed with the versions.",
+  "tools": [
+    "audit_error_handling",
+    "detect_project_setup",
+    "get_framework_recipe",
+    "list_http_statuses",
+    "list_supported_integrations",
+    "lookup_http_status",
+    "recommend_http_status"
+  ],
+  "removed": [],
+  "smokeCall": {
+    "name": "lookup_http_status",
+    "arguments": {
+      "query": "404"
+    }
+  }
+}

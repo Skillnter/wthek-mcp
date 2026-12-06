@@ -80,3 +80,8 @@ export interface ISupportedIntegrations {
   frameworks: ISupportedFramework[];
   validators: ISupportedValidator[];
 }
+
+/**
+ * Which list `list_supported_integrations` returns.
+ */
+export type IntegrationKind = "frameworks" | "validators";
