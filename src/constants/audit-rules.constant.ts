@@ -24,6 +24,7 @@ export const AUDIT_RULES: IAuditRuleDefinition[] = [
         code
       );
     },
+    linePattern: /\b(?:res|response)\s*\.\s*(?:status|sendStatus)\s*\(/,
     rule: "no-manual-status-json",
     severity: "high",
     suggestion:
@@ -37,6 +38,7 @@ export const AUDIT_RULES: IAuditRuleDefinition[] = [
         code
       );
     },
+    linePattern: /\bnew\s+(?:Error|TypeError|RangeError|EvalError|ReferenceError)\s*\(|\bthrow\s+Error\s*\(/,
     rule: "no-generic-error-throw",
     severity: "medium",
     suggestion:
@@ -50,6 +52,7 @@ export const AUDIT_RULES: IAuditRuleDefinition[] = [
         code
       );
     },
+    linePattern: /\breply\s*\.\s*(?:status|code)\s*\(/,
     rule: "no-manual-fastify-code-send",
     severity: "high",
     suggestion:
@@ -65,6 +68,7 @@ export const AUDIT_RULES: IAuditRuleDefinition[] = [
         );
       return isErrorHandler && !/headersSent/.test(code);
     },
+    linePattern: /\(\s*(?:err|error)\b[^,)]*,\s*(?:req|request)\b/,
     rule: "require-headers-sent-check",
     severity: "high",
     suggestion:
@@ -88,6 +92,7 @@ export const AUDIT_RULES: IAuditRuleDefinition[] = [
         /throw\s+/.test(code) || /next\s*\(\s*(?:err|error|e)?\s*\)/.test(code);
       return !hasPropagation;
     },
+    linePattern: /console\.(?:error|warn)\s*\(|console\.log\s*\(.*\b(?:err|error|exception)\b/,
     rule: "no-swallowed-errors",
     severity: "medium",
     suggestion:
@@ -104,9 +109,57 @@ export const AUDIT_RULES: IAuditRuleDefinition[] = [
         /reply\s*\.\s*(?:status|code)\s*\(\s*(?:4\d\d|5\d\d)\s*\)/.test(code)
       );
     },
+    linePattern: /\b(?:res|reply)\s*\.\s*(?:status|sendStatus|code)\s*\(\s*[45]\d\d\s*\)/,
     rule: "no-magic-status-codes",
     severity: "low",
     suggestion:
       "Import type-safe constants from http-response-status-code (e.g. NOT_FOUND, BAD_REQUEST, INTERNAL_SERVER_ERROR) instead of magic numbers.",
+  },
+  {
+    description:
+      "MCP error result built by hand, so agents get no consistent status or recovery metadata.",
+    isMatch: (code: string): boolean => /\bisError\s*:\s*true\b/.test(code),
+    linePattern: /\bisError\s*:\s*true\b/,
+    rule: "no-manual-mcp-error-result",
+    severity: "medium",
+    suggestion:
+      "Return toMcpToolResult(err) from @wthek/mcp-error-formatter. It builds the error result with readable text and _meta.error (category, status, retryable, recoveryHint).",
+  },
+  {
+    description:
+      "MCP tool handler throws without converting the error to a tool result, so the agent only gets the message.",
+    isMatch: (code: string): boolean =>
+      /\.(?:registerTool|tool)\s*\(/.test(code) &&
+      /\bthrow\b/.test(code) &&
+      !/\btoMcpToolResult\b/.test(code),
+    linePattern: /\.(?:registerTool|tool)\s*\(/,
+    rule: "require-mcp-tool-error-result",
+    severity: "medium",
+    suggestion:
+      "Wrap the tool handler in try/catch and return toMcpToolResult(err) from @wthek/mcp-error-formatter in the catch.",
+  },
+  {
+    description:
+      "MCP tool call result is used without checking isError, so failed calls are treated as success.",
+    isMatch: (code: string): boolean =>
+      /\.callTool\s*\(/.test(code) && !/\bisError\b/.test(code),
+    linePattern: /\.callTool\s*\(/,
+    rule: "require-mcp-is-error-check",
+    severity: "high",
+    suggestion:
+      "Check result.isError after every callTool and throw fromMcpError(result) from @wthek/mcp-error-formatter when it is true.",
+  },
+  {
+    description:
+      "Failed MCP tool calls are handled by hand instead of being converted to HTTP errors.",
+    isMatch: (code: string): boolean =>
+      /\.callTool\s*\(/.test(code) &&
+      /\bisError\b/.test(code) &&
+      !/\bfromMcpError\b/.test(code),
+    linePattern: /\.callTool\s*\(/,
+    rule: "use-from-mcp-error",
+    severity: "medium",
+    suggestion:
+      "Throw fromMcpError(result) when isError is true and fromMcpError(err) in the catch. User-fixable upstream errors keep their status; other failures become 502, 503 or 504.",
   },
 ];

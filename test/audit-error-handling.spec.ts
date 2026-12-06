@@ -9,7 +9,7 @@ import {
 
 describe("*** Testing auditErrorHandling ***", () => {
   it("should verify exported constants and all root exports", () => {
-    expect(AUDIT_RULES).toHaveLength(6);
+    expect(AUDIT_RULES).toHaveLength(10);
     expect(STATUS_CLASS_MAP[404]).toBe("NotFoundError");
     expect(STATUS_HEADERS_MAP[401]).toContain("WWW-Authenticate");
     expect(COMPANION_TRANSFORMERS.zod).toBe("@wthek/zod-transformer");
@@ -196,5 +196,99 @@ describe("*** Testing auditErrorHandling ***", () => {
     const result = auditErrorHandling(code);
     const issue = result.issues.find((i) => i.rule === "no-swallowed-errors");
     expect(issue).toBeUndefined();
+  });
+
+  it("should report the snippet lines where each finding was found", () => {
+    const code = [
+      'app.get("/a", (req, res) => {',
+      "  res.status(404).json({ error: 1 });",
+      "});",
+      "throw new Error(\"boom\");",
+    ].join("\n");
+
+    const result = auditErrorHandling(code);
+    const byRule = Object.fromEntries(result.issues.map((i) => [i.rule, i.lines]));
+    expect(byRule["no-manual-status-json"]).toEqual([2]);
+    expect(byRule["no-magic-status-codes"]).toEqual([2]);
+    expect(byRule["no-generic-error-throw"]).toEqual([4]);
+  });
+
+  it("should leave lines empty for findings without a line pattern", () => {
+    const original = AUDIT_RULES.slice();
+    AUDIT_RULES.push({
+      description: "test rule",
+      isMatch: () => true,
+      rule: "test-rule",
+      severity: "low",
+      suggestion: "none",
+    });
+    try {
+      const issue = auditErrorHandling("x").issues.find((i) => i.rule === "test-rule");
+      expect(issue?.lines).toEqual([]);
+    } finally {
+      AUDIT_RULES.splice(0, AUDIT_RULES.length, ...original);
+    }
+  });
+
+  it("should flag MCP tool handlers that throw or build error results by hand", () => {
+    const code = [
+      'server.registerTool("get_user", config, async ({ id }) => {',
+      "  const user = await db.find(id);",
+      '  if (!user) throw new NotFoundError("User not found");',
+      "  if (user.locked) {",
+      '    return { isError: true, content: [{ type: "text", text: "locked" }] };',
+      "  }",
+      "  return { content: [] };",
+      "});",
+    ].join("\n");
+
+    const rules = auditErrorHandling(code).issues;
+    expect(rules.find((i) => i.rule === "require-mcp-tool-error-result")?.lines).toEqual([1]);
+    expect(rules.find((i) => i.rule === "no-manual-mcp-error-result")?.lines).toEqual([5]);
+  });
+
+  it("should not flag MCP tool handlers that return toMcpToolResult", () => {
+    const code = `
+      server.registerTool("get_user", config, async ({ id }) => {
+        try {
+          const user = await db.find(id);
+          if (!user) throw new NotFoundError("User not found");
+          return { content: [] };
+        } catch (err) {
+          return toMcpToolResult(err);
+        }
+      });
+    `;
+    expect(auditErrorHandling(code).hasIssues).toBe(false);
+  });
+
+  it("should flag MCP tool calls whose failures are not checked", () => {
+    const code = [
+      "async function getUser(id) {",
+      '  const result = await mcpClient.callTool({ name: "get_user", arguments: { id } });',
+      "  return result.structuredContent;",
+      "}",
+    ].join("\n");
+
+    const issues = auditErrorHandling(code).issues;
+    expect(issues.map((i) => i.rule)).toEqual(["require-mcp-is-error-check"]);
+    expect(issues[0].severity).toBe("high");
+    expect(issues[0].lines).toEqual([2]);
+  });
+
+  it("should suggest fromMcpError when failed MCP calls are handled by hand", () => {
+    const handled = `
+      const result = await mcpClient.callTool({ name: "get_user", arguments: { id } });
+      if (result.isError) {
+        throw new BadGatewayError("Upstream failed");
+      }
+    `;
+    expect(auditErrorHandling(handled).issues.map((i) => i.rule)).toEqual(["use-from-mcp-error"]);
+
+    const converted = `
+      const result = await mcpClient.callTool({ name: "get_user", arguments: { id } });
+      if (result.isError) throw fromMcpError(result);
+    `;
+    expect(auditErrorHandling(converted).hasIssues).toBe(false);
   });
 });

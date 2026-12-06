@@ -32,14 +32,17 @@ A lightweight, production-grade MCP server built for AI coding agents ([Claude D
 [![Open Collective](https://img.shields.io/badge/Open%20Collective-3385FF?logo=open-collective&logoColor=white)](https://opencollective.com/skillnter)
 [![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?&logo=buy-me-a-coffee&logoColor=black)](https://www.buymeacoffee.com/skillnter)
 [![Patreon](https://img.shields.io/badge/Patreon-F96854?logo=patreon&logoColor=white)](https://www.patreon.com/skillnter)
-[![PayPal](https://img.shields.io/badge/PayPal-003087?logo=paypal&logoColor=fff)](https://www.paypal.me/skillnter)
+[![PayPal](https://img.shields.io/badge/PayPal-003087?logo=paypal&logoColor=fff)](https://www.paypal.me/skillnte)
 
 ---
 
 ## Features
 
-- **Automated Anti-Pattern Auditing (`audit_error_handling`)** – Detects manual status mutations, swallowed exceptions, missing `headersSent` guards, and generic `throw new Error()` in routes.
+- **Automated Anti-Pattern Auditing (`audit_error_handling`)** – Detects manual status mutations, swallowed exceptions, missing `headersSent` guards, generic `throw new Error()` in routes and unhandled MCP errors, with the line number of each finding.
+- **Status Recommendations (`recommend_http_status`)** – Describe what went wrong in plain words and get the right error status, with the reason it fits and when the commonly confused alternatives (401 vs 403, 400 vs 422, 409 vs 422, 429 vs 503, …) apply instead.
+- **Bulk Status Listing (`list_http_statuses`)** – Lists every registered status code with its name, reason phrase and `http-error-kit` class, filterable by class (`4xx`, `5xx`, …).
 - **RFC Standards & Header Lookup (`lookup_http_status`)** – Resolves exact RFC status code numbers, names, descriptions, standard headers (`WWW-Authenticate`, `Allow`, `Retry-After`), and import statements.
+- **Project Detection (`detect_project_setup`)** – Reads a project's `package.json` and returns the framework, validator, the exact recipe to request and the packages still missing.
 - **Integration Discovery (`list_supported_integrations`)** – Lists supported frameworks, validators, aliases and packages so agents never have to guess valid arguments.
 - **Hallucination-Free Recipes (`get_framework_recipe`)** – Supplies agents with verified, copy-paste error handling recipes for Express, Fastify, Hono, Koa, NestJS, Restify, Next.js, Cloudflare Workers, Elysia (Bun), Oak (Deno), GraphQL, tRPC, ConnectRPC, MCP servers and MCP clients paired with validation companion libraries (Zod, TypeBox, Valibot).
 - **Zero Configuration via npx** – Ready to run out of the box via `npx @wthek/mcp` in any MCP-compliant editor.
@@ -60,6 +63,9 @@ A lightweight, production-grade MCP server built for AI coding agents ([Claude D
   - [2. `get_framework_recipe`](#2-get_framework_recipe)
   - [3. `audit_error_handling`](#3-audit_error_handling)
   - [4. `list_supported_integrations`](#4-list_supported_integrations)
+  - [5. `list_http_statuses`](#5-list_http_statuses)
+  - [6. `recommend_http_status`](#6-recommend_http_status)
+  - [7. `detect_project_setup`](#7-detect_project_setup)
 - [Programmatic Usage](#programmatic-usage)
   - [Starting the MCP Server in Code](#starting-the-mcp-server-in-code)
   - [Direct Tool Execution](#direct-tool-execution)
@@ -131,7 +137,7 @@ Add to your workspace or user MCP configuration file:
 
 ## Available MCP Tools
 
-Once connected, your AI coding agent has direct access to the following 4 tools. All of them are read-only, deterministic and run fully offline: they are marked with the MCP `readOnlyHint`, `idempotentHint` and `openWorldHint: false` annotations, and each declares an output schema so agents know the shape of the result in advance.
+Once connected, your AI coding agent has direct access to the following 7 tools. All of them are read-only, deterministic and run fully offline: they are marked with the MCP `readOnlyHint`, `idempotentHint` and `openWorldHint: false` annotations, and each declares an output schema so agents know the shape of the result in advance.
 
 Invalid or unsupported input never produces a raw exception. The tool returns an error result (`isError: true`) whose message explains what went wrong and lists the valid options. Error results are built with [`@wthek/mcp-error-formatter`][wthek-formatter], so they also carry structured metadata in `_meta.error` that agents can read without parsing the text:
 
@@ -219,10 +225,14 @@ Retrieves a verified, production-ready `@wthek` error handling recipe for a spec
 Audits source code snippets for common error-handling anti-patterns and suggests `@wthek` best practices.
 
 > ℹ️ **About the Heuristic Audit:**
-> `audit_error_handling` is a fast, pattern-based heuristic diagnostic check designed to catch common pitfalls (such as manual status/json mutations, missing `res.headersSent` checks, and swallowed error logs). It is intentionally lightweight and non-intrusive—not a full AST-based static compiler or replacement for developer review or AI contextual reasoning.
+> `audit_error_handling` is a fast, pattern-based heuristic diagnostic check designed to catch common pitfalls (such as manual status/json mutations, missing `res.headersSent` checks, swallowed error logs and unhandled MCP errors). It is intentionally lightweight and non-intrusive—not a full AST-based static compiler or replacement for developer review or AI contextual reasoning.
 
 **Input Arguments:**
 * `code` (`string`, required): Source code snippet to audit.
+
+**MCP checks:** besides web framework code, the audit flags MCP error results built by hand (`isError: true`), MCP tool handlers that throw without returning `toMcpToolResult`, `callTool` results used without an `isError` check, and failed calls handled by hand instead of with `fromMcpError`.
+
+**Line numbers:** each issue lists the 1-based `lines` of the snippet where it was found. `lines` is empty when a finding is about something missing, such as a `headersSent` check.
 
 **Example Agent Output:**
 
@@ -235,6 +245,7 @@ Audits source code snippets for common error-handling anti-patterns and suggests
   "issues": [
     {
       "description": "Direct manual response status and JSON payload mutation detected in route handler.",
+      "lines": [2],
       "rule": "no-manual-status-json",
       "severity": "high",
       "suggestion": "Throw structured http-error-kit classes (e.g. NotFoundError, BadRequestError) and delegate serialization to @wthek middleware."
@@ -270,6 +281,92 @@ Lists every framework and validation library supported by `get_framework_recipe`
 
 ---
 
+### 5. `list_http_statuses`
+
+Lists registered HTTP status codes in bulk with their names, reason phrases and matching `http-error-kit` classes. Use `lookup_http_status` for the full details of one code.
+
+**Input Arguments:**
+* `statusClass` (`string`, optional): `"1xx"`, `"2xx"`, `"3xx"`, `"4xx"` or `"5xx"`. Omit to list every class.
+* `withErrorClassOnly` (`boolean`, optional, default `false`): `true` lists only codes that have a named `http-error-kit` class.
+
+**Example Agent Output (`{ "statusClass": "5xx", "withErrorClassOnly": true }`, abbreviated):**
+
+```json
+{
+  "count": 11,
+  "statuses": [
+    { "code": 500, "name": "INTERNAL_SERVER_ERROR", "description": "Internal Server Error", "className": "InternalServerError" },
+    { "code": 501, "name": "NOT_IMPLEMENTED", "description": "Not Implemented", "className": "NotImplementedError" }
+  ]
+}
+```
+
+---
+
+### 6. `recommend_http_status`
+
+Recommends the HTTP error status for a situation described in plain words. Returns up to 3 candidates, best first, each with the reason it fits and `insteadOf`: the statuses it is commonly confused with and when to use those instead.
+
+> ℹ️ Matching is keyword-based, not language understanding. Read the reasons and pick the candidate that fits; ambiguous wording such as *"user not authorized"* returns both 401 and 403 so the agent can decide.
+
+**Input Arguments:**
+* `situation` (`string`, required): What went wrong, e.g. `"email already registered"`.
+
+**Example Agent Output (`"email already registered"`, abbreviated):**
+
+```json
+{
+  "recommendations": [
+    {
+      "code": 409,
+      "name": "CONFLICT",
+      "description": "Conflict",
+      "className": "ConflictError",
+      "reason": "The request conflicts with the current state of the resource, such as a duplicate or a concurrent change.",
+      "insteadOf": [
+        { "code": 422, "reason": "Use 422 if the values themselves are invalid. A duplicate is valid input that clashes with existing data." },
+        { "code": 412, "reason": "Use 412 if the client sent If-Match or If-Unmodified-Since and it no longer matches." }
+      ],
+      "matchedTerms": ["already", "already registered"],
+      "recommendedHeaders": []
+    }
+  ],
+  "summary": "Best match: 409 Conflict. Matching is keyword-based; check the reason and insteadOf notes before choosing."
+}
+```
+
+**No match:** returns an empty list with a hint to rephrase or browse with `list_http_statuses`.
+
+---
+
+### 7. `detect_project_setup`
+
+Detects a project's framework, validation library and installed `http-error-kit` / `@wthek` packages from its `package.json`, then says which recipe to request and what to install. When several frameworks are present, higher-level ones come first (e.g. NestJS before Express), and the MCP SDK is suggested last because it often sits next to a web framework.
+
+**Input Arguments:**
+* `packageJson` (`string`, required): Full text of the project's `package.json`. Read in memory only; nothing is executed, stored or sent anywhere.
+
+**Example Agent Output:**
+
+```json
+{
+  "frameworks": [{ "name": "express", "detectedFrom": ["express"] }],
+  "validators": [{ "name": "zod", "detectedFrom": ["zod"] }],
+  "installedPackages": [],
+  "recommendedRecipe": { "framework": "express", "validator": "zod" },
+  "missingPackages": ["@wthek/express-middleware", "@wthek/zod-express-interceptor", "http-error-kit"],
+  "nextSteps": [
+    "Call get_framework_recipe with framework \"express\" and validator \"zod\".",
+    "Install the missing packages: npm install @wthek/express-middleware @wthek/zod-express-interceptor http-error-kit"
+  ],
+  "summary": "Detected express with zod. 3 recipe package(s) missing."
+}
+```
+
+**Invalid input:** text that is not a JSON object returns an error result with a recovery hint.
+
+---
+
 ## Programmatic Usage
 
 ### Starting the MCP Server in Code
@@ -290,10 +387,14 @@ await server.connect(transport);
 Consume the diagnostic helpers directly in your Node.js application without starting an MCP server:
 
 ```typescript
+import { readFileSync } from "node:fs";
 import {
   lookupHttpStatus,
   getFrameworkRecipe,
   auditErrorHandling,
+  detectProjectSetup,
+  listHttpStatuses,
+  recommendHttpStatus,
 } from "@wthek/mcp";
 
 // Look up status metadata
@@ -312,6 +413,17 @@ const report = auditErrorHandling(`
 `);
 console.log(report.hasIssues); // true
 console.log(report.issues[0].suggestion);
+
+// Pick a status for a situation
+const [best] = recommendHttpStatus("email already registered").recommendations;
+console.log(best.code, best.className); // 409 "ConflictError"
+
+// List every 4xx code that has an http-error-kit class
+const { statuses } = listHttpStatuses({ statusClass: "4xx", withErrorClassOnly: true });
+
+// Detect the setup of a project
+const setup = detectProjectSetup(readFileSync("package.json", "utf8"));
+console.log(setup.recommendedRecipe); // { framework: "express", validator: "zod" }
 ```
 
 ---
@@ -327,6 +439,9 @@ console.log(report.issues[0].suggestion);
 | `getFrameworkRecipe(framework, validator?)` | Function | Generates verified framework error-handling recipes | `IFrameworkRecipeResult` |
 | `auditErrorHandling(code)` | Function | Scans code snippets for error anti-patterns | `IAuditResult` |
 | `listSupportedIntegrations()` | Function | Lists supported frameworks and validators with aliases and packages | `ISupportedIntegrations` |
+| `listHttpStatuses(options?)` | Function | Lists registered status codes, optionally by class or only those with an `http-error-kit` class | `IHttpStatusList` |
+| `recommendHttpStatus(situation)` | Function | Recommends error statuses for a situation described in plain words | `IStatusRecommendationResult` |
+| `detectProjectSetup(packageJson)` | Function | Detects framework, validator and missing packages from `package.json` text or object; throws if it is not a JSON object | `IProjectSetupResult` |
 | `resolveFramework(name)` | Function | Resolves a framework name or alias; `undefined` if unsupported | `SupportedFramework \| undefined` |
 | `resolveValidator(name)` | Function | Resolves a validator name or alias; `undefined` if unsupported | `SupportedValidator \| undefined` |
 | `describeUnknownStatusQuery(query)` | Function | Explains why a status query did not resolve, classifying unregistered codes by range | `string` |
@@ -337,6 +452,11 @@ console.log(report.issues[0].suggestion);
 | `FRAMEWORK_ALIASES` | Constant | Accepted framework names and aliases | `Record<string, SupportedFramework>` |
 | `FRAMEWORK_PACKAGES` | Constant | Primary `@wthek` package for each framework | `Record<SupportedFramework, string>` |
 | `VALIDATOR_ALIASES` | Constant | Accepted validator names and aliases | `Record<string, SupportedValidator>` |
+| `STATUS_SCENARIOS` | Constant | Situations, keywords and confused alternatives used by `recommendHttpStatus` | `IStatusScenario[]` |
+| `STATUS_CLASS_FILTERS` | Constant | Status classes accepted by `listHttpStatuses` | `StatusClassFilter[]` |
+| `FRAMEWORK_SIGNALS` | Constant | Dependencies that reveal each framework, in priority order | `IPackageSignal<SupportedFramework>[]` |
+| `VALIDATOR_SIGNALS` | Constant | Dependencies that reveal each validator, in priority order | `IPackageSignal<SupportedValidator>[]` |
+| `ERROR_KIT_PACKAGES` | Constant | Packages reported as installed besides any `@wthek/*` package | `string[]` |
 
 > `lookupHttpStatus` throws for input it cannot resolve, and `getFrameworkRecipe` falls back to Express for unknown frameworks; both are unchanged for compatibility. Use `describeUnknownStatusQuery`, `resolveFramework` and `resolveValidator` to detect unsupported input first, as the MCP tools do.
 
@@ -350,11 +470,23 @@ import type {
   IAuditIssue,
   IAuditResult,
   IAuditRuleDefinition,
+  IDetectedIntegration,
   IFrameworkRecipeResult,
+  IHttpStatusList,
   IHttpStatusLookupResult,
+  IHttpStatusSummary,
+  IListHttpStatusesOptions,
+  IPackageSignal,
+  IProjectSetupResult,
+  IRecommendedRecipe,
+  IStatusAlternative,
+  IStatusRecommendation,
+  IStatusRecommendationResult,
+  IStatusScenario,
   ISupportedFramework,
   ISupportedIntegrations,
   ISupportedValidator,
+  StatusClassFilter,
   SupportedFramework,
   SupportedValidator,
 } from "@wthek/mcp";
@@ -362,11 +494,16 @@ import type {
 import {
   AUDIT_RULES,
   COMPANION_TRANSFORMERS,
+  ERROR_KIT_PACKAGES,
   FRAMEWORK_ALIASES,
   FRAMEWORK_PACKAGES,
+  FRAMEWORK_SIGNALS,
+  STATUS_CLASS_FILTERS,
   STATUS_CLASS_MAP,
   STATUS_HEADERS_MAP,
+  STATUS_SCENARIOS,
   VALIDATOR_ALIASES,
+  VALIDATOR_SIGNALS,
 } from "@wthek/mcp";
 ```
 
@@ -381,7 +518,7 @@ import {
 ## Security Considerations
 
 1. **Sandboxed Code Execution**:
-   `audit_error_handling` operates purely via static regular expression matching on provided code strings. It never evaluates (`eval`), executes, or loads external code.
+   `audit_error_handling` operates purely via static regular expression matching on provided code strings, and `detect_project_setup` only parses the `package.json` text it is given. Neither evaluates (`eval`), executes, or loads external code.
 2. **Safe Transports**:
    `@wthek/mcp` connects via local standard input/output (`stdio`), ensuring tools run locally on the developer's machine without exposing network ports or listening sockets.
 3. **Defensive Input Validation**:
@@ -424,7 +561,8 @@ When building with AI coding assistants (Claude Code, Cursor, GitHub Copilot, An
 ```markdown
 ### MCP Error Diagnostics & Recipe Rule
 - Use `@wthek/mcp` to resolve verified HTTP error handling recipes and RFC status codes.
-- Before writing manual error responses or status codes, query `lookup_http_status` for standard headers and RFC class names.
+- In an existing project, call `detect_project_setup` with its `package.json` before choosing a recipe.
+- When unsure which status to return, describe the situation to `recommend_http_status`; query `lookup_http_status` for standard headers and RFC class names.
 - When scaffolding framework error middleware, retrieve copy-paste setups via `get_framework_recipe`.
 - Audit route handlers with `audit_error_handling` to eliminate manual status mutations and generic unhandled exceptions.
 ```
@@ -442,7 +580,7 @@ The original author of the project is [Himanshu Bansal][skillnter]
 **This is all voluntary work**, so if you want to support my efforts you can:
 
 - [Buy Me A Coffee](https://www.buymeacoffee.com/skillnter)
-- [PayPal](https://www.paypal.me/skillnter)
+- [PayPal](https://www.paypal.me/skillnte)
 - [GitHub Sponsor](https://github.com/sponsors/Skillnter)
 - [Patreon](https://www.patreon.com/skillnter)
 - [Open Collective](https://opencollective.com/skillnter)

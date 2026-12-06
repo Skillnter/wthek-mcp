@@ -2,11 +2,16 @@
 export {
   AUDIT_RULES,
   COMPANION_TRANSFORMERS,
+  ERROR_KIT_PACKAGES,
   FRAMEWORK_ALIASES,
   FRAMEWORK_PACKAGES,
+  FRAMEWORK_SIGNALS,
+  STATUS_CLASS_FILTERS,
   STATUS_CLASS_MAP,
   STATUS_HEADERS_MAP,
+  STATUS_SCENARIOS,
   VALIDATOR_ALIASES,
+  VALIDATOR_SIGNALS,
 } from "./constants";
 
 /* Interfaces */
@@ -15,11 +20,23 @@ export type {
   IAuditIssue,
   IAuditResult,
   IAuditRuleDefinition,
+  IDetectedIntegration,
   IFrameworkRecipeResult,
+  IHttpStatusList,
   IHttpStatusLookupResult,
+  IHttpStatusSummary,
+  IListHttpStatusesOptions,
+  IPackageSignal,
+  IProjectSetupResult,
+  IRecommendedRecipe,
+  IStatusAlternative,
+  IStatusRecommendation,
+  IStatusRecommendationResult,
+  IStatusScenario,
   ISupportedFramework,
   ISupportedIntegrations,
   ISupportedValidator,
+  StatusClassFilter,
   SupportedFramework,
   SupportedValidator,
 } from "./interfaces";
@@ -28,9 +45,12 @@ export type {
 export {
   auditErrorHandling,
   describeUnknownStatusQuery,
+  detectProjectSetup,
   getFrameworkRecipe,
+  listHttpStatuses,
   listSupportedIntegrations,
   lookupHttpStatus,
+  recommendHttpStatus,
   resolveFramework,
   resolveValidator,
 } from "./tools";

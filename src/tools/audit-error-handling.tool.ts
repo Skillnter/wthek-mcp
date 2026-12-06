@@ -2,9 +2,21 @@ import { AUDIT_RULES } from "../constants";
 import type { IAuditIssue, IAuditResult } from "../interfaces";
 
 /**
+ * Returns the 1-based numbers of the lines that match a single-line pattern.
+ */
+const findLines = (code: string, pattern: RegExp): number[] =>
+  code.split(/\r?\n/).reduce<number[]>((lines, line, index) => {
+    if (pattern.test(line)) {
+      lines.push(index + 1);
+    }
+    return lines;
+  }, []);
+
+/**
  * Audits a source code snippet for common HTTP error handling anti-patterns.
  * Uses pattern heuristics to detect unhandled exceptions, raw status mutations,
- * missing headersSent checks, swallowed errors, and suggests @wthek improvements.
+ * missing headersSent checks, swallowed errors and MCP error handling, and suggests @wthek
+ * improvements. Each finding lists the snippet lines where it was found.
  *
  * @param {string} code - Source code string to audit.
  * @returns {IAuditResult} Diagnostic audit findings with actionable suggestions.
@@ -28,6 +40,7 @@ export const auditErrorHandling = (code: string): IAuditResult => {
     if (ruleDef.isMatch(code)) {
       issues.push({
         description: ruleDef.description,
+        lines: ruleDef.linePattern ? findLines(code, ruleDef.linePattern) : [],
         rule: ruleDef.rule,
         severity: ruleDef.severity,
         suggestion: ruleDef.suggestion,

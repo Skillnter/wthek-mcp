@@ -10,3 +10,6 @@ export {
   describeUnknownStatusQuery,
   lookupHttpStatus,
 } from "./lookup-status.tool";
+export { detectProjectSetup } from "./detect-project.tool";
+export { listHttpStatuses } from "./list-statuses.tool";
+export { recommendHttpStatus } from "./recommend-status.tool";
