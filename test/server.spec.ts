@@ -14,6 +14,10 @@ describe("*** Testing createWthekMcpServer and tools ***", () => {
     expect(tools).toHaveProperty("get_framework_recipe");
     expect(tools).toHaveProperty("audit_error_handling");
     expect(tools).toHaveProperty("list_supported_integrations");
+    expect(tools).toHaveProperty("list_http_statuses");
+    expect(tools).toHaveProperty("recommend_http_status");
+    expect(tools).toHaveProperty("detect_project_setup");
+    expect(Object.keys(tools)).toHaveLength(7);
   });
 
   it("should mark every tool as read-only, idempotent and offline with a title and output schema", () => {
@@ -41,7 +45,7 @@ describe("*** Testing createWthekMcpServer and tools ***", () => {
   });
 
   it("should keep the generated version constant in sync with package.json", () => {
-    // If this fails, run: node scripts/sync-version.js
+    // If this fails, run: node scripts/sync-version.mjs
     const { version } = require("../package.json");
     expect(VERSION).toBe(version);
   });
@@ -147,6 +151,37 @@ describe("*** Testing createWthekMcpServer and tools ***", () => {
     expect(result.content).toBeDefined();
     const parsed = JSON.parse(result.content[0].text);
     expect(parsed.issuesCount).toBeGreaterThan(0);
+  });
+
+  it("should execute list_http_statuses tool handler", async () => {
+    const handler = (createWthekMcpServer() as any)._registeredTools["list_http_statuses"].handler;
+    const result = await handler({ statusClass: "5xx", withErrorClassOnly: true });
+
+    expect(result.isError).toBeUndefined();
+    expect(result.structuredContent.statuses[0].className).toBe("InternalServerError");
+    expect(result.structuredContent.count).toBe(result.structuredContent.statuses.length);
+  });
+
+  it("should execute recommend_http_status tool handler", async () => {
+    const handler = (createWthekMcpServer() as any)._registeredTools["recommend_http_status"].handler;
+    const result = await handler({ situation: "email already registered" });
+
+    expect(result.isError).toBeUndefined();
+    expect(result.structuredContent.recommendations[0].code).toBe(409);
+  });
+
+  it("should execute detect_project_setup and explain invalid package.json", async () => {
+    const handler = (createWthekMcpServer() as any)._registeredTools["detect_project_setup"].handler;
+
+    const result = await handler({ packageJson: '{"dependencies":{"koa":"2"}}' });
+    expect(result.isError).toBeUndefined();
+    expect(result.structuredContent.recommendedRecipe).toEqual({ framework: "koa" });
+
+    const invalid = await handler({ packageJson: "not json" });
+    expect(invalid.isError).toBe(true);
+    expect(invalid.content[0].text).toContain("not valid JSON");
+    expect(invalid._meta.error.category).toBe("VALIDATION");
+    expect(invalid._meta.error.recoveryHint).toContain("package.json");
   });
 
   it("should execute startServer and connect over transport", async () => {

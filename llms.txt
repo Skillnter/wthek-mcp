@@ -3,7 +3,7 @@
 > Model Context Protocol (MCP) server for @wthek and http-error-kit.
 
 ## Overview
-`@wthek/mcp` is a lightweight, local Model Context Protocol (MCP) server running over standard input/output (`stdio`). It equips AI coding agents (Claude Desktop, Cursor, Antigravity, Devin, Copilot) with deterministic diagnostic tools to audit error-handling patterns, resolve RFC HTTP status codes, and generate verified, copy-paste framework recipes for Express, Fastify, Hono, Koa, NestJS, Restify, Next.js, Cloudflare Workers, Elysia, Oak, GraphQL, tRPC, ConnectRPC, MCP servers and MCP clients. All tools are read-only, deterministic and offline; invalid input returns an explanatory error result listing valid options, with structured `_meta.error` metadata (category, code, status, retryable, recoveryHint) built by `@wthek/mcp-error-formatter`.
+`@wthek/mcp` is a lightweight, local Model Context Protocol (MCP) server running over standard input/output (`stdio`). It equips AI coding agents (Claude Desktop, Cursor, Antigravity, Devin, Copilot) with deterministic diagnostic tools to audit error-handling patterns (including MCP code), look up, list and recommend RFC HTTP status codes, detect a project's framework from its package.json, and generate verified, copy-paste framework recipes for Express, Fastify, Hono, Koa, NestJS, Restify, Next.js, Cloudflare Workers, Elysia, Oak, GraphQL, tRPC, ConnectRPC, MCP servers and MCP clients. All tools are read-only, deterministic and offline; invalid input returns an explanatory error result listing valid options, with structured `_meta.error` metadata (category, code, status, retryable, recoveryHint) built by `@wthek/mcp-error-formatter`.
 
 ## Installation & Running
 
@@ -63,6 +63,8 @@ Provides verified setup recipes and package lists for web frameworks and validat
 Audits source code for common error handling anti-patterns.
 - **Parameters**: `code` (string: source code to analyze)
 - **Returns**: List of detected anti-patterns, severities, descriptions, and `@wthek` remediation recommendations.
+- **Returns per issue**: rule, severity, description, suggestion and `lines` (1-based snippet lines; empty when the finding is about something missing).
+- **MCP checks**: hand-built `isError: true` results, tool handlers that throw without `toMcpToolResult`, `callTool` results without an `isError` check, failed calls not converted with `fromMcpError`.
 - **Note**: fast pattern-based heuristic, not an AST parser; an empty result means no known pattern matched, not that the code is correct.
 
 ### 4. `list_supported_integrations`
@@ -70,11 +72,30 @@ Lists supported frameworks and validators with accepted aliases and their `@wthe
 - **Parameters**: none
 - **Returns**: `{ frameworks: [{ name, aliases, package }], validators: [{ name, aliases, package }] }`
 
+### 5. `list_http_statuses`
+Lists registered HTTP status codes in bulk.
+- **Parameters**: `statusClass` (optional: "1xx" | "2xx" | "3xx" | "4xx" | "5xx"), `withErrorClassOnly` (optional boolean, default false: only codes with an http-error-kit class)
+- **Returns**: `{ count, statuses: [{ code, name, description, className? }] }`. Use `lookup_http_status` for headers, RFC link and a throw snippet.
+
+### 6. `recommend_http_status`
+Recommends the error status for a situation described in plain words (keyword-based, not language understanding).
+- **Parameters**: `situation` (string, e.g. "email already registered", "user is logged in but not allowed")
+- **Returns**: `{ recommendations: [{ code, name, description, className?, reason, recommendedHeaders, matchedTerms, insteadOf: [{ code, reason }] }], summary }`, up to 3, best first. `insteadOf` explains commonly confused statuses (401/403, 400/422, 404/410, 409/422, 429/503, 500/502). Empty list with a hint when nothing matches.
+
+### 7. `detect_project_setup`
+Detects framework, validator and installed http-error-kit / @wthek packages from a package.json.
+- **Parameters**: `packageJson` (string: full text of package.json)
+- **Returns**: `{ frameworks, validators, installedPackages, recommendedRecipe?: { framework, validator? }, missingPackages, nextSteps, summary }`. Higher-level frameworks come first (NestJS before Express); the MCP SDK is suggested last.
+- **Invalid input**: error result with a recovery hint when the text is not a JSON object.
+
 ## Programmatic Usage
 All tools can also be imported directly in TypeScript / JavaScript:
 ```typescript
 import {
   lookupHttpStatus,
+  listHttpStatuses,
+  recommendHttpStatus,
+  detectProjectSetup,
   getFrameworkRecipe,
   auditErrorHandling,
   createWthekMcpServer,
@@ -88,10 +109,16 @@ const recipe = getFrameworkRecipe("express", "zod");
 
 // Code audit
 const report = auditErrorHandling(sourceCode);
+
+// Status for a situation, bulk listing, project detection
+const { recommendations } = recommendHttpStatus("email already registered");
+const { statuses } = listHttpStatuses({ statusClass: "4xx", withErrorClassOnly: true });
+const setup = detectProjectSetup(packageJsonText);
 ```
 
 ## Safety Rules for AI Agents
-1. When generating API route error handling, invoke `get_framework_recipe` to eliminate package hallucinations.
+1. In an existing project, call `detect_project_setup` with its package.json, then `get_framework_recipe` with the recommended arguments, to eliminate package hallucinations.
 2. Always audit generated route handlers with `audit_error_handling` before presenting them to users.
 3. Use `lookup_http_status` to verify RFC-compliant headers (e.g., `Retry-After` on 429/503, `WWW-Authenticate` on 401).
+4. When unsure which status to return, call `recommend_http_status` and read the `insteadOf` notes.
 

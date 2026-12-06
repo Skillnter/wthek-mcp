@@ -9,6 +9,8 @@ export type AuditSeverity = "high" | "low" | "medium";
  */
 export interface IAuditIssue {
   description: string;
+  /** 1-based line numbers in the snippet where the pattern was found; empty when it cannot be pinned to a line. */
+  lines: number[];
   rule: string;
   severity: AuditSeverity;
   suggestion: string;
@@ -33,6 +35,8 @@ export interface IAuditResult {
 export interface IAuditRuleDefinition {
   description: string;
   isMatch: (code: string) => boolean;
+  /** Single-line pattern used to report where the finding is. */
+  linePattern?: RegExp;
   rule: string;
   severity: AuditSeverity;
   suggestion: string;
