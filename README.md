@@ -22,7 +22,7 @@ A lightweight, production-grade MCP server built for AI coding agents ([Claude D
 [![Socket Badge](https://socket.dev/api/badge/npm/package/@wthek/mcp/)](https://socket.dev/npm/package/@wthek/mcp/overview/)
 ![npm](https://img.shields.io/npm/dy/%40wthek%2Fmcp)
 ![NPM Type Definitions](https://img.shields.io/npm/types/%40wthek%2Fmcp)
-[![Bundle Size](https://img.shields.io/bundlephobia/minzip/%40wthek%2Fmcp)](https://bundlephobia.com/package/%40wthek%2Fmcp)
+[![Bundle Size](https://img.shields.io/bundlejs/size/%40wthek%2Fmcp)](https://bundlejs.com/?q=%40wthek%2Fmcp)
 ![Node.js](https://img.shields.io/badge/Node.js-339933?logo=nodedotjs&logoColor=white)
 ![RFC 9110](https://img.shields.io/badge/RFC%209110-HTTP%20Semantics-6366f1)
 ![RFC 9457](https://img.shields.io/badge/RFC%209457-Problem%20Details-6366f1)
