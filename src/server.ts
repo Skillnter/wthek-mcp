@@ -23,6 +23,7 @@ import {
   resolveValidator,
 } from "./tools";
 import type { IntegrationKind, StatusClassFilter } from "./interfaces";
+import { FINDING_FIELDS } from "./schemas";
 import { registerTool, toolFailure, toolSuccess } from "./utils";
 import { VERSION } from "./version";
 
@@ -412,10 +413,8 @@ export const createWthekMcpServer = (): McpServer => {
         findings: z
           .array(
             z.object({
+              ...FINDING_FIELDS,
               message: z.string(),
-              rule: z.string(),
-              severity: z.enum(["high", "medium", "low"]),
-              suggestion: z.string(),
             }),
           )
           .describe("Problems found, with fixes"),
@@ -482,9 +481,7 @@ export const createWthekMcpServer = (): McpServer => {
                   }),
                 )
                 .optional(),
-              rule: z.string(),
-              severity: z.enum(["high", "medium", "low"]),
-              suggestion: z.string(),
+              ...FINDING_FIELDS,
             }),
           )
           .describe("Detected anti-patterns with suggested fixes"),
