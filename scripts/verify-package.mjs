@@ -61,8 +61,22 @@ const listEntryPoints = () => {
   ];
 };
 
+/**
+ * Reads the tarball entry from `npm pack --json`. npm 10 and 11 print an array of
+ * tarballs; npm 12 prints an object keyed by package name.
+ */
+const readPackOutput = (output) => {
+  const parsed = JSON.parse(output);
+  const entries = Array.isArray(parsed) ? parsed : Object.values(parsed ?? {});
+  const packed = entries.find((entry) => entry && entry.filename && Array.isArray(entry.files));
+  if (!packed) {
+    throw new Error(`Unexpected npm pack --json output: ${output.slice(0, 300)}`);
+  }
+  return packed;
+};
+
 const pack = (work) => {
-  const [packed] = JSON.parse(
+  const packed = readPackOutput(
     execFileSync("npm", ["pack", "--json", "--pack-destination", work], {
       cwd: root,
       encoding: "utf8",
