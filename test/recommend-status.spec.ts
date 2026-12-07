@@ -1,4 +1,5 @@
 import { STATUS_SCENARIOS, recommendHttpStatus } from "../src";
+import { STATUS_SCENARIO_PRIORITY } from "../src/constants/status-scenarios.constant";
 
 const topCode = (situation: string): number | undefined =>
   recommendHttpStatus(situation).recommendations[0]?.code;
@@ -102,5 +103,12 @@ describe("*** Testing recommendHttpStatus ***", () => {
         );
       }
     }
+  });
+
+  it("should have exactly one scenario per prioritised status", () => {
+    const codes = STATUS_SCENARIOS.map((scenario) => scenario.code);
+    expect(codes).toEqual(STATUS_SCENARIO_PRIORITY);
+    expect(new Set(codes).size).toBe(codes.length);
+    expect(STATUS_SCENARIOS.every(Boolean)).toBe(true);
   });
 });
