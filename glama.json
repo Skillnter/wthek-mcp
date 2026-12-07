@@ -1,6 +1,4 @@
 {
-    "$schema": "https://glama.ai/mcp/schemas/server.json",
-    "maintainers": [
-        "Skillnter"
-    ]
+  "$schema": "https://glama.ai/mcp/schemas/server.json",
+  "maintainers": ["Skillnter"]
 }

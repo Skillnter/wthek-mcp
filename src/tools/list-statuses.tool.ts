@@ -53,15 +53,21 @@ const toSummary = (code: number): IHttpStatusSummary => {
  * ```
  */
 export const listHttpStatuses = (
-  options: IListHttpStatusesOptions = {}
+  options: IListHttpStatusesOptions = {},
 ): IHttpStatusList => {
   const classes = options.statusClass
     ? [options.statusClass]
     : (Object.keys(CODES_BY_CLASS) as StatusClassFilter[]);
 
   const statuses = classes
-    .reduce<number[]>((codes, statusClass) => codes.concat(CODES_BY_CLASS[statusClass]()), [])
-    .filter((code) => !options.withErrorClassOnly || STATUS_CLASS_MAP[code] !== undefined)
+    .reduce<number[]>(
+      (codes, statusClass) => codes.concat(CODES_BY_CLASS[statusClass]()),
+      [],
+    )
+    .filter(
+      (code) =>
+        !options.withErrorClassOnly || STATUS_CLASS_MAP[code] !== undefined,
+    )
     .map(toSummary);
 
   return { count: statuses.length, statuses };

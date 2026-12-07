@@ -1,4 +1,8 @@
-import { STATUS_CLASS_FILTERS, STATUS_CLASS_MAP, listHttpStatuses } from "../src";
+import {
+  STATUS_CLASS_FILTERS,
+  STATUS_CLASS_MAP,
+  listHttpStatuses,
+} from "../src";
 
 describe("*** Testing listHttpStatuses ***", () => {
   it("should list every registered code in ascending order by default", () => {
@@ -26,7 +30,9 @@ describe("*** Testing listHttpStatuses ***", () => {
       const first = Number(statusClass[0]);
       const { statuses } = listHttpStatuses({ statusClass });
       expect(statuses.length).toBeGreaterThan(0);
-      expect(statuses.every((s) => Math.floor(s.code / 100) === first)).toBe(true);
+      expect(statuses.every((s) => Math.floor(s.code / 100) === first)).toBe(
+        true,
+      );
     }
   });
 
@@ -34,7 +40,11 @@ describe("*** Testing listHttpStatuses ***", () => {
     const { count, statuses } = listHttpStatuses({ withErrorClassOnly: true });
 
     expect(count).toBe(Object.keys(STATUS_CLASS_MAP).length);
-    expect(statuses.every((s) => s.className === STATUS_CLASS_MAP[s.code])).toBe(true);
-    expect(listHttpStatuses({ statusClass: "2xx", withErrorClassOnly: true }).count).toBe(0);
+    expect(
+      statuses.every((s) => s.className === STATUS_CLASS_MAP[s.code]),
+    ).toBe(true);
+    expect(
+      listHttpStatuses({ statusClass: "2xx", withErrorClassOnly: true }).count,
+    ).toBe(0);
   });
 });

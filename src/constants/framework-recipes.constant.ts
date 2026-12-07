@@ -17,4 +17,3 @@ export const COMPANION_TRANSFORMERS: Record<SupportedValidator, string> = {
   valibot: "@wthek/valibot-transformer",
   zod: "@wthek/zod-transformer",
 };
-

@@ -22,10 +22,19 @@ export const FRAMEWORK_SIGNALS: IPackageSignal<SupportedFramework>[] = [
   { name: "nestjs", packages: ["@nestjs/core"] },
   { name: "nextjs", packages: ["next"] },
   { name: "trpc", packages: ["@trpc/server"] },
-  { name: "connect", packages: ["@connectrpc/connect", "@connectrpc/connect-node"] },
+  {
+    name: "connect",
+    packages: ["@connectrpc/connect", "@connectrpc/connect-node"],
+  },
   {
     name: "graphql",
-    packages: ["@apollo/server", "apollo-server", "apollo-server-express", "graphql-yoga", "graphql"],
+    packages: [
+      "@apollo/server",
+      "apollo-server",
+      "apollo-server-express",
+      "graphql-yoga",
+      "graphql",
+    ],
   },
   { name: "elysia", packages: ["elysia"] },
   { name: "hono", packages: ["hono"] },
@@ -53,4 +62,7 @@ export const VALIDATOR_SIGNALS: IPackageSignal<SupportedValidator>[] = [
  * Every `@wthek/` package also counts.
  * @constant
  */
-export const ERROR_KIT_PACKAGES = ["http-error-kit", "http-response-status-code"];
+export const ERROR_KIT_PACKAGES = [
+  "http-error-kit",
+  "http-response-status-code",
+];

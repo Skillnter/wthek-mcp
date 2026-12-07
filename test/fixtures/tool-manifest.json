@@ -1,7 +1,8 @@
 {
-  "$comment": "Published MCP tools. Removing one is a breaking change for agents: mark it deprecated in a release first, then move it to removed with the versions.",
+  "$comment": "Published MCP tools. Removing one is a breaking change for agents: mark it deprecated in a release first, then move it to removed with the versions. samples holds valid arguments for every tool; the contract test and the package check call each one.",
   "tools": [
     "audit_error_handling",
+    "check_error_response",
     "detect_project_setup",
     "get_framework_recipe",
     "list_http_statuses",
@@ -10,10 +11,32 @@
     "recommend_http_status"
   ],
   "removed": [],
-  "smokeCall": {
-    "name": "lookup_http_status",
-    "arguments": {
+  "samples": {
+    "audit_error_handling": {
+      "code": "res.status(500).json({ error: \"x\" });"
+    },
+    "check_error_response": {
+      "body": "{\"message\":\"Slow down\"}",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "status": 429
+    },
+    "detect_project_setup": {
+      "packageJson": "{\"dependencies\":{\"express\":\"5\"}}"
+    },
+    "get_framework_recipe": {
+      "framework": "express"
+    },
+    "list_http_statuses": {
+      "statusClass": "4xx"
+    },
+    "list_supported_integrations": {},
+    "lookup_http_status": {
       "query": "404"
+    },
+    "recommend_http_status": {
+      "situation": "email already registered"
     }
   }
 }

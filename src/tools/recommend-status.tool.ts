@@ -18,7 +18,10 @@ const MAX_RECOMMENDATIONS = 3;
  * so keywords can be matched as whole words: "Doesn't exist!" -> " doesn t exist ".
  */
 const normalize = (text: string): string =>
-  ` ${text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
+  ` ${text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()} `;
 
 interface IScoredScenario {
   matchedTerms: string[];
@@ -34,14 +37,14 @@ interface IScoredScenario {
 const scoreScenario = (
   text: string,
   scenario: IStatusScenario,
-  order: number
+  order: number,
 ): IScoredScenario => {
   const matchedTerms = scenario.keywords.filter(
-    (keyword) => text.indexOf(normalize(keyword)) !== -1
+    (keyword) => text.indexOf(normalize(keyword)) !== -1,
   );
   const score = matchedTerms.reduce(
     (total, term) => total + term.split(" ").length,
-    0
+    0,
   );
   return { matchedTerms, order, scenario, score };
 };
@@ -83,11 +86,11 @@ const toRecommendation = ({
  * ```
  */
 export const recommendHttpStatus = (
-  situation: string
+  situation: string,
 ): IStatusRecommendationResult => {
   const text = normalize(situation);
   const recommendations = STATUS_SCENARIOS.map((scenario, order) =>
-    scoreScenario(text, scenario, order)
+    scoreScenario(text, scenario, order),
   )
     .filter((scored) => scored.score > 0)
     .sort((a, b) => b.score - a.score || a.order - b.order)

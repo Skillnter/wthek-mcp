@@ -3,6 +3,8 @@ export {
   AUDIT_RULES,
   COMPANION_TRANSFORMERS,
   ERROR_KIT_PACKAGES,
+  ERROR_LIBRARY_ALIASES,
+  ERROR_LIBRARY_PATTERNS,
   FRAMEWORK_ALIASES,
   FRAMEWORK_PACKAGES,
   FRAMEWORK_SIGNALS,
@@ -10,6 +12,8 @@ export {
   STATUS_CLASS_FILTERS,
   STATUS_CLASS_MAP,
   STATUS_HEADERS_MAP,
+  REQUIRED_RESPONSE_HEADERS,
+  RETRYABLE_STATUSES,
   STATUS_SCENARIOS,
   VALIDATOR_ALIASES,
   VALIDATOR_SIGNALS,
@@ -19,9 +23,11 @@ export {
 export type {
   AuditSeverity,
   IAuditIssue,
+  IAuditReplacement,
   IAuditResult,
   IAuditRuleDefinition,
   IDetectedIntegration,
+  IErrorLibraryPattern,
   IFrameworkRecipeResult,
   IHttpStatusList,
   IntegrationKind,
@@ -31,6 +37,9 @@ export type {
   IPackageSignal,
   IProjectSetupResult,
   IRecommendedRecipe,
+  IResponseCheckInput,
+  IResponseCheckResult,
+  IResponseFinding,
   IStatusAlternative,
   IStatusRecommendation,
   IStatusRecommendationResult,
@@ -46,6 +55,7 @@ export type {
 /* Tools */
 export {
   auditErrorHandling,
+  checkErrorResponse,
   describeUnknownStatusQuery,
   detectProjectSetup,
   getFrameworkRecipe,
@@ -59,3 +69,6 @@ export {
 
 /* Server */
 export { createWthekMcpServer } from "./server";
+
+/* Utilities */
+export { findLibraryErrorReplacements } from "./utils";

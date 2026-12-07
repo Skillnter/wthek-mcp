@@ -1,4 +1,7 @@
-import type { SupportedFramework, SupportedValidator } from "./framework-recipe.interface";
+import type {
+  SupportedFramework,
+  SupportedValidator,
+} from "./framework-recipe.interface";
 
 /**
  * Maps an npm package to the integration it indicates.

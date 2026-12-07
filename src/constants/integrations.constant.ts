@@ -127,7 +127,7 @@ export const SUPPORTED_VALIDATORS = [
  * Lists `list_supported_integrations` can be limited to.
  * @constant
  */
-export const INTEGRATION_KINDS: readonly [IntegrationKind, ...IntegrationKind[]] = [
-  "frameworks",
-  "validators",
-];
+export const INTEGRATION_KINDS: readonly [
+  IntegrationKind,
+  ...IntegrationKind[],
+] = ["frameworks", "validators"];

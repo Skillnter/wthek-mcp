@@ -11,8 +11,12 @@ describe("*** Testing lookupHttpStatus ***", () => {
     expect(result.isClientError).toBe(true);
     expect(result.isServerError).toBe(false);
     expect(result.rfcStandardUrl).toBe("https://httpstatuses.com/404");
-    expect(result.exampleSnippet).toContain("import { NotFoundError } from \"http-error-kit\";");
-    expect(result.exampleSnippet).toContain("throw new NotFoundError(\"Not Found\");");
+    expect(result.exampleSnippet).toContain(
+      'import { NotFoundError } from "http-error-kit";',
+    );
+    expect(result.exampleSnippet).toContain(
+      'throw new NotFoundError("Not Found");',
+    );
   });
 
   it("should look up status code by string numeric code", () => {
@@ -44,14 +48,20 @@ describe("*** Testing lookupHttpStatus ***", () => {
     expect(result.className).toBeUndefined();
     expect(result.isClientError).toBe(false);
     expect(result.isServerError).toBe(false);
-    expect(result.exampleSnippet).toContain("import { KitHttpError } from \"http-error-kit\";");
-    expect(result.exampleSnippet).toContain("throw new KitHttpError(200, \"OK\");");
+    expect(result.exampleSnippet).toContain(
+      'import { KitHttpError } from "http-error-kit";',
+    );
+    expect(result.exampleSnippet).toContain(
+      'throw new KitHttpError(200, "OK");',
+    );
   });
 
   it("should reverse look up an http-error-kit class name in any case", () => {
     expect(lookupHttpStatus("NotFoundError").code).toBe(404);
     expect(lookupHttpStatus(" toomanyrequestserror ").code).toBe(429);
-    expect(lookupHttpStatus("InternalServerError").name).toBe("INTERNAL_SERVER_ERROR");
+    expect(lookupHttpStatus("InternalServerError").name).toBe(
+      "INTERNAL_SERVER_ERROR",
+    );
   });
 
   it("should accept surrounding whitespace on numeric codes", () => {
@@ -89,7 +99,7 @@ describe("*** Testing describeUnknownStatusQuery ***", () => {
 
   it("should explain codes outside the valid range", () => {
     expect(describeUnknownStatusQuery("999")).toBe(
-      "999 is outside the valid HTTP status code range (100-599)."
+      "999 is outside the valid HTTP status code range (100-599).",
     );
     expect(describeUnknownStatusQuery("42")).toContain("outside the valid");
   });

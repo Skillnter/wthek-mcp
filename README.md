@@ -38,7 +38,8 @@ A lightweight, production-grade MCP server built for AI coding agents ([Claude D
 
 ## Features
 
-- **Automated Anti-Pattern Auditing (`audit_error_handling`)** – Detects manual status mutations, swallowed exceptions, missing `headersSent` guards, generic `throw new Error()` in routes and unhandled MCP errors, with the line number of each finding.
+- **Automated Anti-Pattern Auditing (`audit_error_handling`)** – Detects manual status mutations, swallowed exceptions, missing `headersSent` guards, generic `throw new Error()` in routes and unhandled MCP errors, with the line number of each finding and exact replacements for http-errors, Boom and NestJS exceptions.
+- **Error Response Checks (`check_error_response`)** – Paste an error response (status, headers, body) to find missing `WWW-Authenticate` / `Allow` / `Retry-After` headers, status mismatches, invalid RFC 9457 Problem Details and leaked stack traces or database errors, and learn whether clients should retry.
 - **Status Recommendations (`recommend_http_status`)** – Describe what went wrong in plain words and get the right error status, with the reason it fits and when the commonly confused alternatives (401 vs 403, 400 vs 422, 409 vs 422, 429 vs 503, …) apply instead.
 - **Bulk Status Listing (`list_http_statuses`)** – Lists every registered status code with its name, reason phrase and `http-error-kit` class, filterable by class (`4xx`, `5xx`, …).
 - **RFC Standards & Header Lookup (`lookup_http_status`)** – Resolves exact RFC status code numbers, names, descriptions, standard headers (`WWW-Authenticate`, `Allow`, `Retry-After`), and import statements.
@@ -66,6 +67,7 @@ A lightweight, production-grade MCP server built for AI coding agents ([Claude D
   - [5. `list_http_statuses`](#5-list_http_statuses)
   - [6. `recommend_http_status`](#6-recommend_http_status)
   - [7. `detect_project_setup`](#7-detect_project_setup)
+  - [8. `check_error_response`](#8-check_error_response)
 - [Programmatic Usage](#programmatic-usage)
   - [Starting the MCP Server in Code](#starting-the-mcp-server-in-code)
   - [Direct Tool Execution](#direct-tool-execution)
@@ -137,7 +139,7 @@ Add to your workspace or user MCP configuration file:
 
 ## Available MCP Tools
 
-Once connected, your AI coding agent has direct access to the following 7 tools. All of them are read-only, deterministic and run fully offline: they are marked with the MCP `readOnlyHint`, `idempotentHint` and `openWorldHint: false` annotations, and each declares an output schema so agents know the shape of the result in advance.
+Once connected, your AI coding agent has direct access to the following 8 tools. All of them are read-only, deterministic and run fully offline: they are marked with the MCP `readOnlyHint`, `idempotentHint` and `openWorldHint: false` annotations, and each declares an output schema so agents know the shape of the result in advance.
 
 Invalid or unsupported input never produces a raw exception. The tool returns an error result (`isError: true`) whose message explains what went wrong and lists the valid options. Error results are built with [`@wthek/mcp-error-formatter`][wthek-formatter], so they also carry structured metadata in `_meta.error` that agents can read without parsing the text:
 
@@ -231,6 +233,8 @@ Audits source code snippets for common error-handling anti-patterns and suggests
 * `code` (`string`, required): Source code snippet to audit.
 
 **MCP checks:** besides web framework code, the audit flags MCP error results built by hand (`isError: true`), MCP tool handlers that throw without returning `toMcpToolResult`, `callTool` results used without an `isError` check, and failed calls handled by hand instead of with `fromMcpError`.
+
+**Replacements for other libraries:** errors created with `http-errors` (`createError(404)`), Boom (`Boom.notFound()`) or NestJS (`new ForbiddenException()`, `new HttpException(msg, HttpStatus.CONFLICT)`) are reported under `prefer-http-error-kit-classes`, with an exact `replacements` list: `{ line, from, to, note? }`, e.g. `Boom.notFound(` → `new NotFoundError(`.
 
 **Line numbers:** each issue lists the 1-based `lines` of the snippet where it was found. `lines` is empty when a finding is about something missing, such as a `headersSent` check.
 
@@ -368,6 +372,58 @@ Detects a project's framework, validation library and installed `http-error-kit`
 
 ---
 
+### 8. `check_error_response`
+
+Checks an HTTP error response that an API returned, for the problems clients will hit:
+
+| Rule | Finds |
+| :--- | :--- |
+| `missing-required-header` | `WWW-Authenticate` on 401, `Allow` on 405, `Proxy-Authenticate` on 407 (required by RFC 9110), `Retry-After` on 429/503 (advised) |
+| `invalid-retry-after` | `Retry-After` that is neither seconds nor an HTTP date |
+| `status-mismatch` | `status`, `statusCode` or `code` in the body that differs from the response status |
+| `invalid-problem-details` / `problem-details-content-type` | RFC 9457 members with the wrong type, or Problem Details not sent as `application/problem+json` |
+| `missing-content-type` / `invalid-json-body` / `content-type-mismatch` | A body that does not match its `Content-Type` (e.g. an HTML error page sent as JSON) |
+| `stack-trace-leak` / `internal-detail-leak` | Stack traces (Node.js, Java, Python, .NET, PHP, also inside JSON strings), database or network errors, server file paths |
+| `empty-error-body` / `not-an-error-status` / `unregistered-status` | Error responses without a body, error bodies sent with a success status, unregistered codes |
+
+It also returns `retryable` and `retryAdvice`: whether a client may retry automatically and how (honour `Retry-After`, back off, refresh credentials, or fix the request first).
+
+**Input Arguments:**
+* `status` (`number`, required): The response status code.
+* `headers` (`object`, optional): Response headers as name/value pairs; names are case-insensitive.
+* `body` (`string`, optional): Raw response body text, unchanged.
+
+**Example Agent Output (`429` with `{"message":"Slow down","statusCode":400}` and no `Retry-After`):**
+
+```json
+{
+  "status": 429,
+  "name": "TOO_MANY_REQUESTS",
+  "className": "TooManyRequestsError",
+  "isProblemDetails": false,
+  "retryable": true,
+  "retryAdvice": "Retry later with exponential backoff; the response gives no Retry-After.",
+  "findingsCount": 2,
+  "findings": [
+    {
+      "rule": "missing-required-header",
+      "severity": "medium",
+      "message": "429 responses should include the Retry-After header.",
+      "suggestion": "Set Retry-After; with http-error-kit use error.setHeaders({ \"Retry-After\": \"...\" }), which @wthek middleware sends."
+    },
+    {
+      "rule": "status-mismatch",
+      "severity": "high",
+      "message": "The body says statusCode 400 but the response status is 429.",
+      "suggestion": "Send the same status in the response and the body; @wthek middleware sets both from the thrown error."
+    }
+  ],
+  "summary": "429 Too Many Requests: Found 2 problem(s): 1 high, 1 medium, 0 low."
+}
+```
+
+---
+
 ## Programmatic Usage
 
 ### Starting the MCP Server in Code
@@ -393,6 +449,7 @@ import {
   lookupHttpStatus,
   getFrameworkRecipe,
   auditErrorHandling,
+  checkErrorResponse,
   detectProjectSetup,
   listHttpStatuses,
   recommendHttpStatus,
@@ -422,6 +479,10 @@ console.log(best.code, best.className); // 409 "ConflictError"
 // List every 4xx code that has an http-error-kit class
 const { statuses } = listHttpStatuses({ statusClass: "4xx", withErrorClassOnly: true });
 
+// Check an error response from a running API
+const check = checkErrorResponse({ status: 401, headers: { "Content-Type": "application/json" }, body: "{}" });
+console.log(check.findings[0].rule); // "missing-required-header"
+
 // Detect the setup of a project
 const setup = detectProjectSetup(readFileSync("package.json", "utf8"));
 console.log(setup.recommendedRecipe); // { framework: "express", validator: "zod" }
@@ -442,6 +503,8 @@ console.log(setup.recommendedRecipe); // { framework: "express", validator: "zod
 | `listSupportedIntegrations(kind?)` | Function | Lists supported frameworks and validators with aliases and packages; `kind` limits it to one list | `ISupportedIntegrations` |
 | `listHttpStatuses(options?)` | Function | Lists registered status codes, optionally by class or only those with an `http-error-kit` class | `IHttpStatusList` |
 | `recommendHttpStatus(situation)` | Function | Recommends error statuses for a situation described in plain words | `IStatusRecommendationResult` |
+| `checkErrorResponse({ status, headers?, body? })` | Function | Checks an HTTP error response for header, body, Problem Details and leak problems, with retry advice | `IResponseCheckResult` |
+| `findLibraryErrorReplacements(code)` | Function | Finds http-errors, Boom and NestJS errors with exact http-error-kit replacements | `IAuditReplacement[]` |
 | `detectProjectSetup(packageJson)` | Function | Detects framework, validator and missing packages from `package.json` text or object; throws if it is not a JSON object | `IProjectSetupResult` |
 | `resolveFramework(name)` | Function | Resolves a framework name or alias; `undefined` if unsupported | `SupportedFramework \| undefined` |
 | `resolveValidator(name)` | Function | Resolves a validator name or alias; `undefined` if unsupported | `SupportedValidator \| undefined` |
@@ -458,6 +521,10 @@ console.log(setup.recommendedRecipe); // { framework: "express", validator: "zod
 | `STATUS_CLASS_FILTERS` | Constant | Status classes accepted by `listHttpStatuses` | `StatusClassFilter[]` |
 | `FRAMEWORK_SIGNALS` | Constant | Dependencies that reveal each framework, in priority order | `IPackageSignal<SupportedFramework>[]` |
 | `VALIDATOR_SIGNALS` | Constant | Dependencies that reveal each validator, in priority order | `IPackageSignal<SupportedValidator>[]` |
+| `REQUIRED_RESPONSE_HEADERS` | Constant | Headers each error status needs, with RFC strength | `Record<number, { header, severity }>` |
+| `RETRYABLE_STATUSES` | Constant | Statuses a client may retry automatically | `number[]` |
+| `ERROR_LIBRARY_ALIASES` | Constant | Boom, NestJS and http-errors names whose class differs from the name | `Record<string, number>` |
+| `ERROR_LIBRARY_PATTERNS` | Constant | Patterns that find errors from other HTTP error libraries | `IErrorLibraryPattern[]` |
 | `ERROR_KIT_PACKAGES` | Constant | Packages reported as installed besides any `@wthek/*` package | `string[]` |
 
 > `lookupHttpStatus` throws for input it cannot resolve, and `getFrameworkRecipe` falls back to Express for unknown frameworks; both are unchanged for compatibility. Use `describeUnknownStatusQuery`, `resolveFramework` and `resolveValidator` to detect unsupported input first, as the MCP tools do.
@@ -470,9 +537,11 @@ console.log(setup.recommendedRecipe); // { framework: "express", validator: "zod
 import type {
   AuditSeverity,
   IAuditIssue,
+  IAuditReplacement,
   IAuditResult,
   IAuditRuleDefinition,
   IDetectedIntegration,
+  IErrorLibraryPattern,
   IFrameworkRecipeResult,
   IHttpStatusList,
   IHttpStatusLookupResult,
@@ -482,6 +551,9 @@ import type {
   IPackageSignal,
   IProjectSetupResult,
   IRecommendedRecipe,
+  IResponseCheckInput,
+  IResponseCheckResult,
+  IResponseFinding,
   IStatusAlternative,
   IStatusRecommendation,
   IStatusRecommendationResult,
@@ -498,10 +570,14 @@ import {
   AUDIT_RULES,
   COMPANION_TRANSFORMERS,
   ERROR_KIT_PACKAGES,
+  ERROR_LIBRARY_ALIASES,
+  ERROR_LIBRARY_PATTERNS,
   FRAMEWORK_ALIASES,
   FRAMEWORK_PACKAGES,
   FRAMEWORK_SIGNALS,
   INTEGRATION_KINDS,
+  REQUIRED_RESPONSE_HEADERS,
+  RETRYABLE_STATUSES,
   STATUS_CLASS_FILTERS,
   STATUS_CLASS_MAP,
   STATUS_HEADERS_MAP,
@@ -522,7 +598,7 @@ import {
 ## Security Considerations
 
 1. **Sandboxed Code Execution**:
-   `audit_error_handling` operates purely via static regular expression matching on provided code strings, and `detect_project_setup` only parses the `package.json` text it is given. Neither evaluates (`eval`), executes, or loads external code.
+   `audit_error_handling` operates purely via static regular expression matching on provided code strings, `detect_project_setup` only parses the `package.json` text it is given, and `check_error_response` only inspects the response text it is given. Neither evaluates (`eval`), executes, or loads external code.
 2. **Safe Transports**:
    `@wthek/mcp` connects via local standard input/output (`stdio`), ensuring tools run locally on the developer's machine without exposing network ports or listening sockets.
 3. **Defensive Input Validation**:
@@ -568,6 +644,7 @@ When building with AI coding assistants (Claude Code, Cursor, GitHub Copilot, An
 - In an existing project, call `detect_project_setup` with its `package.json` before choosing a recipe.
 - When unsure which status to return, describe the situation to `recommend_http_status`; query `lookup_http_status` for standard headers and RFC class names.
 - When scaffolding framework error middleware, retrieve copy-paste setups via `get_framework_recipe`.
+- When an API returns a suspicious error response, check it with `check_error_response` (headers, Problem Details, leaks, retry advice).
 - Audit route handlers with `audit_error_handling` to eliminate manual status mutations and generic unhandled exceptions.
 ```
 

@@ -1,8 +1,10 @@
 export type {
   AuditSeverity,
   IAuditIssue,
+  IAuditReplacement,
   IAuditResult,
   IAuditRuleDefinition,
+  IErrorLibraryPattern,
 } from "./audit-error-handling.interface";
 export type {
   IFrameworkRecipeResult,
@@ -34,3 +36,8 @@ export type {
   IStatusScenario,
 } from "./status-recommendation.interface";
 export type { IToolConfig } from "./tool-config.interface";
+export type {
+  IResponseCheckInput,
+  IResponseCheckResult,
+  IResponseFinding,
+} from "./response-check.interface";

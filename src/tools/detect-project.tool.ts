@@ -63,11 +63,13 @@ const readDependencyNames = (packageJson: UnknownRecord): string[] => {
 
 const detect = <TName extends string>(
   signals: IPackageSignal<TName>[],
-  dependencies: string[]
+  dependencies: string[],
 ): IDetectedIntegration<TName>[] =>
   signals
     .map((signal) => ({
-      detectedFrom: signal.packages.filter((pkg) => dependencies.indexOf(pkg) !== -1),
+      detectedFrom: signal.packages.filter(
+        (pkg) => dependencies.indexOf(pkg) !== -1,
+      ),
       name: signal.name,
     }))
     .filter((found) => found.detectedFrom.length > 0);
@@ -82,7 +84,7 @@ const buildNextSteps = (
   frameworks: IDetectedIntegration<SupportedFramework>[],
   validator: SupportedValidator | undefined,
   missingPackages: string[],
-  dependencies: string[]
+  dependencies: string[],
 ): string[] => {
   if (frameworks.length === 0) {
     return [
@@ -99,12 +101,12 @@ const buildNextSteps = (
   const otherWebFrameworks = others.filter((found) => found.name !== "mcp");
   if (otherWebFrameworks.length > 0) {
     steps.push(
-      `Also found ${otherWebFrameworks.map((found) => found.name).join(", ")}. These may only support ${primary.name}; get a recipe for one only if the app uses it directly to handle requests.`
+      `Also found ${otherWebFrameworks.map((found) => found.name).join(", ")}. These may only support ${primary.name}; get a recipe for one only if the app uses it directly to handle requests.`,
     );
   }
   if (dependencies.indexOf(MCP_SDK_PACKAGE) !== -1) {
     steps.push(
-      `${MCP_SDK_PACKAGE} found: use the "mcp" recipe for errors in this app's own MCP tools, and "mcp-client" if it calls other MCP servers or agents.`
+      `${MCP_SDK_PACKAGE} found: use the "mcp" recipe for errors in this app's own MCP tools, and "mcp-client" if it calls other MCP servers or agents.`,
     );
   }
   return steps;
@@ -127,7 +129,7 @@ const buildNextSteps = (
  * ```
  */
 export const detectProjectSetup = (
-  packageJson: string | UnknownRecord
+  packageJson: string | UnknownRecord,
 ): IProjectSetupResult => {
   const dependencies = readDependencyNames(parsePackageJson(packageJson));
   const frameworks = detect(FRAMEWORK_SIGNALS, dependencies);
@@ -138,7 +140,7 @@ export const detectProjectSetup = (
   const validator = validators[0]?.name;
   const missingPackages = primary
     ? getFrameworkRecipe(primary, validator).packages.filter(
-        (pkg) => dependencies.indexOf(pkg) === -1
+        (pkg) => dependencies.indexOf(pkg) === -1,
       )
     : [];
 
@@ -146,7 +148,12 @@ export const detectProjectSetup = (
     frameworks,
     installedPackages,
     missingPackages,
-    nextSteps: buildNextSteps(frameworks, validator, missingPackages, dependencies),
+    nextSteps: buildNextSteps(
+      frameworks,
+      validator,
+      missingPackages,
+      dependencies,
+    ),
     summary: primary
       ? `Detected ${primary}${validator ? ` with ${validator}` : ""}. ${missingPackages.length} recipe package(s) missing.`
       : "No supported framework detected.",

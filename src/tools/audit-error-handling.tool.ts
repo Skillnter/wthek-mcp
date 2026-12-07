@@ -1,5 +1,9 @@
 import { AUDIT_RULES } from "../constants";
-import type { IAuditIssue, IAuditResult } from "../interfaces";
+import type {
+  IAuditIssue,
+  IAuditResult,
+  IAuditRuleDefinition,
+} from "../interfaces";
 
 /**
  * Returns the 1-based numbers of the lines that match a single-line pattern.
@@ -11,6 +15,29 @@ const findLines = (code: string, pattern: RegExp): number[] =>
     }
     return lines;
   }, []);
+
+/**
+ * Builds the issue for a matched rule, with exact replacements when the rule has them.
+ */
+const buildIssue = (
+  ruleDef: IAuditRuleDefinition,
+  code: string,
+): IAuditIssue => {
+  const issue: IAuditIssue = {
+    description: ruleDef.description,
+    lines: ruleDef.linePattern ? findLines(code, ruleDef.linePattern) : [],
+    rule: ruleDef.rule,
+    severity: ruleDef.severity,
+    suggestion: ruleDef.suggestion,
+  };
+  if (ruleDef.findReplacements) {
+    issue.replacements = ruleDef.findReplacements(code);
+    issue.lines = issue.replacements
+      .map((replacement) => replacement.line)
+      .filter((line, index, lines) => lines.indexOf(line) === index);
+  }
+  return issue;
+};
 
 /**
  * Audits a source code snippet for common HTTP error handling anti-patterns.
@@ -38,13 +65,7 @@ export const auditErrorHandling = (code: string): IAuditResult => {
 
   for (const ruleDef of AUDIT_RULES) {
     if (ruleDef.isMatch(code)) {
-      issues.push({
-        description: ruleDef.description,
-        lines: ruleDef.linePattern ? findLines(code, ruleDef.linePattern) : [],
-        rule: ruleDef.rule,
-        severity: ruleDef.severity,
-        suggestion: ruleDef.suggestion,
-      });
+      issues.push(buildIssue(ruleDef, code));
     }
   }
 

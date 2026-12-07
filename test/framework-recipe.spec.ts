@@ -34,7 +34,10 @@ describe("*** Testing getFrameworkRecipe ***", () => {
     expect(fastifyVb.packages).toContain("@wthek/valibot-transformer");
 
     const fastifyNoVal = getFrameworkRecipe("fastify");
-    expect(fastifyNoVal.packages).toEqual(["@wthek/fastify-middleware", "http-error-kit"]);
+    expect(fastifyNoVal.packages).toEqual([
+      "@wthek/fastify-middleware",
+      "http-error-kit",
+    ]);
   });
 
   it("should return Hono recipe with validators", () => {
@@ -93,37 +96,64 @@ describe("*** Testing getFrameworkRecipe ***", () => {
     const restifyVb = getFrameworkRecipe("restify", "valibot");
     expect(restifyVb.packages).toContain("@wthek/valibot-transformer");
 
-    expect(getFrameworkRecipe("nextjs").packages).toContain("@wthek/next-error-handler");
-    expect(getFrameworkRecipe("workers").packages).toContain("@wthek/workers-middleware");
-    expect(getFrameworkRecipe("elysia").packages).toContain("@wthek/elysia-middleware");
-    expect(getFrameworkRecipe("oak").packages).toContain("@wthek/oak-middleware");
-    expect(getFrameworkRecipe("graphql", "zod").packages).toContain("@wthek/graphql-error-formatter");
-    expect(getFrameworkRecipe("trpc").packages).toContain("@wthek/trpc-transformer");
-    expect(getFrameworkRecipe("connect").packages).toContain("@wthek/connect-interceptor");
+    expect(getFrameworkRecipe("nextjs").packages).toContain(
+      "@wthek/next-error-handler",
+    );
+    expect(getFrameworkRecipe("workers").packages).toContain(
+      "@wthek/workers-middleware",
+    );
+    expect(getFrameworkRecipe("elysia").packages).toContain(
+      "@wthek/elysia-middleware",
+    );
+    expect(getFrameworkRecipe("oak").packages).toContain(
+      "@wthek/oak-middleware",
+    );
+    expect(getFrameworkRecipe("graphql", "zod").packages).toContain(
+      "@wthek/graphql-error-formatter",
+    );
+    expect(getFrameworkRecipe("trpc").packages).toContain(
+      "@wthek/trpc-transformer",
+    );
+    expect(getFrameworkRecipe("connect").packages).toContain(
+      "@wthek/connect-interceptor",
+    );
   });
 
   it("should fallback to Express when unknown framework is provided", () => {
     const fallback = getFrameworkRecipe("unknown-fw");
     expect(fallback.framework).toBe("express");
-    expect(fallback.packages).toEqual(["@wthek/express-middleware", "http-error-kit"]);
+    expect(fallback.packages).toEqual([
+      "@wthek/express-middleware",
+      "http-error-kit",
+    ]);
   });
 
   it("should handle unknown validator gracefully without transformer", () => {
     const recipe = getFrameworkRecipe("express", "unknown-validator");
     expect(recipe.validator).toBeUndefined();
-    expect(recipe.packages).toEqual(["@wthek/express-middleware", "http-error-kit"]);
+    expect(recipe.packages).toEqual([
+      "@wthek/express-middleware",
+      "http-error-kit",
+    ]);
   });
 
   it("should return the MCP server recipe using toMcpToolResult", () => {
     for (const name of ["mcp", "MCP-Server", "modelcontextprotocol"]) {
       const recipe = getFrameworkRecipe(name);
       expect(recipe.framework).toBe("mcp");
-      expect(recipe.packages).toEqual(["@wthek/mcp-error-formatter", "http-error-kit"]);
+      expect(recipe.packages).toEqual([
+        "@wthek/mcp-error-formatter",
+        "http-error-kit",
+      ]);
       expect(recipe.code).toContain("return toMcpToolResult(err);");
-      expect(recipe.description).toMatch(/^Error handling for MCP server tools/);
+      expect(recipe.description).toMatch(
+        /^Error handling for MCP server tools/,
+      );
       expect(recipe.instructions[1]).toContain("toMcpToolResult(err)");
     }
-    expect(getFrameworkRecipe("mcp", "zod").packages).toContain("@wthek/zod-transformer");
+    expect(getFrameworkRecipe("mcp", "zod").packages).toContain(
+      "@wthek/zod-transformer",
+    );
   });
 
   it("should return the MCP client recipe using fromMcpError", () => {
@@ -135,14 +165,16 @@ describe("*** Testing getFrameworkRecipe ***", () => {
       expect(recipe.code).toContain("throw fromMcpError(err);");
       expect(recipe.description).toContain("Not a web framework");
       expect(recipe.instructions).toHaveLength(4);
-      expect(recipe.instructions[1]).toMatch(/^2\. Call get_framework_recipe for your web framework/);
+      expect(recipe.instructions[1]).toMatch(
+        /^2\. Call get_framework_recipe for your web framework/,
+      );
     }
   });
 
   it("should use the generic description and steps for web frameworks", () => {
     const recipe = getFrameworkRecipe("express", "zod");
     expect(recipe.description).toBe(
-      "Production-ready @wthek error handling setup for express with zod."
+      "Production-ready @wthek error handling setup for express with zod.",
     );
     expect(recipe.instructions).toEqual([
       "1. Install dependencies: npm install @wthek/express-middleware @wthek/zod-express-interceptor http-error-kit zod",

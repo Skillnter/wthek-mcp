@@ -13,3 +13,4 @@ export {
 export { detectProjectSetup } from "./detect-project.tool";
 export { listHttpStatuses } from "./list-statuses.tool";
 export { recommendHttpStatus } from "./recommend-status.tool";
+export { checkErrorResponse } from "./check-response.tool";

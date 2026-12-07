@@ -36,7 +36,6 @@ export interface IFrameworkRecipeResult {
   validator?: SupportedValidator;
 }
 
-
 /**
  * Template for a recipe whose code needs no framework-specific builder.
  * @interface

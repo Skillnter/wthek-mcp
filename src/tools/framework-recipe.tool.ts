@@ -14,7 +14,7 @@ import type {
  * Resolves companion validation transformer package name for a given validator.
  */
 const resolveCompanionPackage = (
-  validator?: SupportedValidator
+  validator?: SupportedValidator,
 ): string | undefined => {
   return validator ? COMPANION_TRANSFORMERS[validator] : undefined;
 };
@@ -23,7 +23,7 @@ const resolveCompanionPackage = (
  * Resolves packages and middleware code for Express.
  */
 const getExpressRecipe = (
-  validator?: SupportedValidator
+  validator?: SupportedValidator,
 ): { code: string; packages: string[] } => {
   if (validator === "zod") {
     return {
@@ -85,7 +85,7 @@ const getExpressRecipe = (
  * Resolves packages and middleware code for Fastify.
  */
 const getFastifyRecipe = (
-  validator?: SupportedValidator
+  validator?: SupportedValidator,
 ): { code: string; packages: string[] } => {
   const companionPkg = resolveCompanionPackage(validator);
 
@@ -112,7 +112,7 @@ const getFastifyRecipe = (
  * Resolves packages and middleware code for Hono.
  */
 const getHonoRecipe = (
-  validator?: SupportedValidator
+  validator?: SupportedValidator,
 ): { code: string; packages: string[] } => {
   const companionPkg = resolveCompanionPackage(validator);
 
@@ -139,7 +139,7 @@ const getHonoRecipe = (
  * Resolves packages and middleware code for Koa.
  */
 const getKoaRecipe = (
-  validator?: SupportedValidator
+  validator?: SupportedValidator,
 ): { code: string; packages: string[] } => {
   const companionPkg = resolveCompanionPackage(validator);
 
@@ -166,7 +166,7 @@ const getKoaRecipe = (
  * Resolves packages and filter code for NestJS.
  */
 const getNestJsRecipe = (
-  validator?: SupportedValidator
+  validator?: SupportedValidator,
 ): { code: string; packages: string[] } => {
   const companionPkg = resolveCompanionPackage(validator);
 
@@ -199,7 +199,7 @@ const getNestJsRecipe = (
  * Resolves packages and middleware code for Restify.
  */
 const getRestifyRecipe = (
-  validator?: SupportedValidator
+  validator?: SupportedValidator,
 ): { code: string; packages: string[] } => {
   const companionPkg = resolveCompanionPackage(validator);
 
@@ -229,7 +229,7 @@ const getRestifyRecipe = (
 const buildSimpleRecipe = (
   primaryPkg: string,
   lines: string[],
-  validator?: SupportedValidator
+  validator?: SupportedValidator,
 ): { code: string; packages: string[] } => {
   const companionPkg = resolveCompanionPackage(validator);
   const packages = [primaryPkg, "http-error-kit"];
@@ -249,7 +249,7 @@ const DEFAULT_SETUP_STEPS = [
  */
 const buildInstructions = (
   packages: string[],
-  steps: string[] = DEFAULT_SETUP_STEPS
+  steps: string[] = DEFAULT_SETUP_STEPS,
 ): string[] => [
   `1. Install dependencies: npm install ${packages.join(" ")}`,
   ...steps.map((step, index) => `${index + 2}. ${step}`),
@@ -444,7 +444,7 @@ const normalizeValidator = (input?: string): SupportedValidator | undefined => {
  */
 export const getFrameworkRecipe = (
   framework: string,
-  validator?: string
+  validator?: string,
 ): IFrameworkRecipeResult => {
   const targetFramework = normalizeFramework(framework);
   const targetValidator = normalizeValidator(validator);
@@ -479,7 +479,8 @@ export const getFrameworkRecipe = (
 
   const instructions = buildInstructions(recipeData.packages, phase4?.steps);
   const summary =
-    phase4?.description ?? `Production-ready @wthek error handling setup for ${targetFramework}`;
+    phase4?.description ??
+    `Production-ready @wthek error handling setup for ${targetFramework}`;
 
   return {
     code: recipeData.code,
@@ -490,4 +491,3 @@ export const getFrameworkRecipe = (
     validator: targetValidator,
   };
 };
-
