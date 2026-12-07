@@ -1,4 +1,5 @@
 import {
+  INTEGRATION_KINDS,
   FRAMEWORK_ALIASES,
   COMPANION_TRANSFORMERS,
   FRAMEWORK_PACKAGES,
@@ -14,7 +15,9 @@ describe("*** Testing supported integrations ***", () => {
   it("should list every framework with its package and aliases", () => {
     const { frameworks } = listSupportedIntegrations();
 
-    expect(frameworks.map((f) => f.name)).toEqual(Object.keys(FRAMEWORK_PACKAGES));
+    expect(frameworks.map((f) => f.name)).toEqual(
+      Object.keys(FRAMEWORK_PACKAGES),
+    );
     expect(frameworks.find((f) => f.name === "nextjs")).toEqual({
       aliases: ["next"],
       name: "nextjs",
@@ -27,18 +30,36 @@ describe("*** Testing supported integrations ***", () => {
     ]);
   });
 
+  it("should list only the requested kind", () => {
+    const frameworksOnly = listSupportedIntegrations("frameworks");
+    expect(frameworksOnly.frameworks).toEqual(
+      listSupportedIntegrations().frameworks,
+    );
+    expect(frameworksOnly.validators).toEqual([]);
+
+    const validatorsOnly = listSupportedIntegrations("validators");
+    expect(validatorsOnly.frameworks).toEqual([]);
+    expect(validatorsOnly.validators).toHaveLength(3);
+    expect(INTEGRATION_KINDS).toEqual(["frameworks", "validators"]);
+  });
+
   it("should list every validator with its package and aliases", () => {
     const { validators } = listSupportedIntegrations();
 
     expect(validators).toEqual([
-      { aliases: ["type-box"], name: "typebox", package: "@wthek/typebox-transformer" },
+      {
+        aliases: ["type-box"],
+        name: "typebox",
+        package: "@wthek/typebox-transformer",
+      },
       { aliases: [], name: "valibot", package: "@wthek/valibot-transformer" },
       { aliases: [], name: "zod", package: "@wthek/zod-transformer" },
     ]);
   });
 
   it("should match the package used by each framework recipe", () => {
-    for (const { name, package: pkg } of listSupportedIntegrations().frameworks) {
+    for (const { name, package: pkg } of listSupportedIntegrations()
+      .frameworks) {
       expect(getFrameworkRecipe(name).packages[0]).toBe(pkg);
     }
   });
@@ -61,12 +82,16 @@ describe("*** Testing supported integrations ***", () => {
       expect(FRAMEWORK_PACKAGES[target]).toBeDefined();
     }
     expect(new Set(Object.values(VALIDATOR_ALIASES))).toEqual(
-      new Set(["zod", "typebox", "valibot"])
+      new Set(["zod", "typebox", "valibot"]),
     );
   });
 
   it("should keep the schema name lists in sync with the package maps", () => {
-    expect([...SUPPORTED_FRAMEWORKS].sort()).toEqual(Object.keys(FRAMEWORK_PACKAGES).sort());
-    expect([...SUPPORTED_VALIDATORS].sort()).toEqual(Object.keys(COMPANION_TRANSFORMERS).sort());
+    expect([...SUPPORTED_FRAMEWORKS].sort()).toEqual(
+      Object.keys(FRAMEWORK_PACKAGES).sort(),
+    );
+    expect([...SUPPORTED_VALIDATORS].sort()).toEqual(
+      Object.keys(COMPANION_TRANSFORMERS).sort(),
+    );
   });
 });

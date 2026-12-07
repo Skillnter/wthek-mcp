@@ -3,7 +3,7 @@
 > Model Context Protocol (MCP) server for @wthek and http-error-kit.
 
 ## Overview
-`@wthek/mcp` is a lightweight, local Model Context Protocol (MCP) server running over standard input/output (`stdio`). It equips AI coding agents (Claude Desktop, Cursor, Antigravity, Devin, Copilot) with deterministic diagnostic tools to audit error-handling patterns (including MCP code), look up, list and recommend RFC HTTP status codes, detect a project's framework from its package.json, and generate verified, copy-paste framework recipes for Express, Fastify, Hono, Koa, NestJS, Restify, Next.js, Cloudflare Workers, Elysia, Oak, GraphQL, tRPC, ConnectRPC, MCP servers and MCP clients. All tools are read-only, deterministic and offline; invalid input returns an explanatory error result listing valid options, with structured `_meta.error` metadata (category, code, status, retryable, recoveryHint) built by `@wthek/mcp-error-formatter`.
+`@wthek/mcp` is a lightweight, local Model Context Protocol (MCP) server running over standard input/output (`stdio`). It equips AI coding agents (Claude Desktop, Cursor, Antigravity, Devin, Copilot) with deterministic diagnostic tools to audit error-handling patterns (including MCP code), look up, list and recommend RFC HTTP status codes, detect a project's framework from its package.json, check HTTP error responses (headers, RFC 9457 Problem Details, leaks, retry advice), and generate verified, copy-paste framework recipes for Express, Fastify, Hono, Koa, NestJS, Restify, Next.js, Cloudflare Workers, Elysia, Oak, GraphQL, tRPC, ConnectRPC, MCP servers and MCP clients. All tools are read-only, deterministic and offline; invalid input returns an explanatory error result listing valid options, with structured `_meta.error` metadata (category, code, status, retryable, recoveryHint) built by `@wthek/mcp-error-formatter`.
 
 ## Installation & Running
 
@@ -64,12 +64,13 @@ Audits source code for common error handling anti-patterns.
 - **Parameters**: `code` (string: source code to analyze)
 - **Returns**: List of detected anti-patterns, severities, descriptions, and `@wthek` remediation recommendations.
 - **Returns per issue**: rule, severity, description, suggestion and `lines` (1-based snippet lines; empty when the finding is about something missing).
+- **Other libraries**: rule `prefer-http-error-kit-classes` lists exact `replacements` ({ line, from, to, note? }) for http-errors, Boom and NestJS exceptions, e.g. `Boom.notFound(` -> `new NotFoundError(`.
 - **MCP checks**: hand-built `isError: true` results, tool handlers that throw without `toMcpToolResult`, `callTool` results without an `isError` check, failed calls not converted with `fromMcpError`.
 - **Note**: fast pattern-based heuristic, not an AST parser; an empty result means no known pattern matched, not that the code is correct.
 
 ### 4. `list_supported_integrations`
 Lists supported frameworks and validators with accepted aliases and their `@wthek` packages.
-- **Parameters**: none
+- **Parameters**: `kind` (optional: "frameworks" | "validators"; omit for both)
 - **Returns**: `{ frameworks: [{ name, aliases, package }], validators: [{ name, aliases, package }] }`
 
 ### 5. `list_http_statuses`
@@ -88,6 +89,12 @@ Detects framework, validator and installed http-error-kit / @wthek packages from
 - **Returns**: `{ frameworks, validators, installedPackages, recommendedRecipe?: { framework, validator? }, missingPackages, nextSteps, summary }`. Higher-level frameworks come first (NestJS before Express); the MCP SDK is suggested last.
 - **Invalid input**: error result with a recovery hint when the text is not a JSON object.
 
+### 8. `check_error_response`
+Checks an HTTP error response for problems clients will hit.
+- **Parameters**: `status` (number), `headers` (optional object of name/value strings, case-insensitive), `body` (optional raw text)
+- **Finds**: missing WWW-Authenticate (401), Allow (405), Proxy-Authenticate (407), Retry-After (429/503); invalid Retry-After; body status different from the response status; body not matching Content-Type; RFC 9457 Problem Details with wrong member types or content type; leaked stack traces, database/network errors or file paths; empty error bodies; success statuses with error bodies.
+- **Returns**: `{ status, name?, className?, isProblemDetails, retryable, retryAdvice, findings: [{ rule, severity, message, suggestion }], findingsCount, summary }`
+
 ## Programmatic Usage
 All tools can also be imported directly in TypeScript / JavaScript:
 ```typescript
@@ -96,6 +103,7 @@ import {
   listHttpStatuses,
   recommendHttpStatus,
   detectProjectSetup,
+  checkErrorResponse,
   getFrameworkRecipe,
   auditErrorHandling,
   createWthekMcpServer,
@@ -110,6 +118,9 @@ const recipe = getFrameworkRecipe("express", "zod");
 // Code audit
 const report = auditErrorHandling(sourceCode);
 
+// Error response check
+const check = checkErrorResponse({ status: 429, headers: { "Content-Type": "application/json" }, body });
+
 // Status for a situation, bulk listing, project detection
 const { recommendations } = recommendHttpStatus("email already registered");
 const { statuses } = listHttpStatuses({ statusClass: "4xx", withErrorClassOnly: true });
@@ -121,4 +132,5 @@ const setup = detectProjectSetup(packageJsonText);
 2. Always audit generated route handlers with `audit_error_handling` before presenting them to users.
 3. Use `lookup_http_status` to verify RFC-compliant headers (e.g., `Retry-After` on 429/503, `WWW-Authenticate` on 401).
 4. When unsure which status to return, call `recommend_http_status` and read the `insteadOf` notes.
+5. When debugging an API error response, call `check_error_response` with its status, headers and body.
 

@@ -32,8 +32,15 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
 
-      # Runs a single command using the runners shell
-      - name: install
-        run: npm i
-      - name: build
-        run: npm run build && npm run test
+      - name: Install
+        run: npm install
+      - name: Lint
+        run: npm run lint
+      - name: Build
+        run: npm run build
+      # Unit tests plus the MCP tool contract (schemas, annotations, published tool set)
+      - name: Test
+        run: npm test
+      # Packs, installs and loads the package, then starts the installed MCP server
+      - name: Verify package
+        run: npm run verify:package

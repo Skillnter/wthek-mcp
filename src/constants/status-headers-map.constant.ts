@@ -16,4 +16,3 @@ export const STATUS_HEADERS_MAP: Record<number, string[]> = {
   429: ["Retry-After"],
   503: ["Retry-After"],
 };
-

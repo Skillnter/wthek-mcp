@@ -5,6 +5,7 @@ import {
   VALIDATOR_ALIASES,
 } from "../constants";
 import type {
+  IntegrationKind,
   ISupportedIntegrations,
   SupportedFramework,
   SupportedValidator,
@@ -25,7 +26,7 @@ import type {
  * ```
  */
 export const resolveFramework = (
-  input: string
+  input: string,
 ): SupportedFramework | undefined => {
   return FRAMEWORK_ALIASES[input.trim().toLowerCase()];
 };
@@ -45,7 +46,7 @@ export const resolveFramework = (
  * ```
  */
 export const resolveValidator = (
-  input: string
+  input: string,
 ): SupportedValidator | undefined => {
   return VALIDATOR_ALIASES[input.trim().toLowerCase()];
 };
@@ -53,15 +54,19 @@ export const resolveValidator = (
 /**
  * Collects the aliases that map to a given target, excluding the target itself.
  */
-const aliasesFor = (aliases: Record<string, string>, target: string): string[] =>
+const aliasesFor = (
+  aliases: Record<string, string>,
+  target: string,
+): string[] =>
   Object.keys(aliases).filter(
-    (alias) => aliases[alias] === target && alias !== target
+    (alias) => aliases[alias] === target && alias !== target,
   );
 
 /**
  * Lists every framework and validator supported by `getFrameworkRecipe`,
  * with accepted aliases and the @wthek npm package each one uses.
  *
+ * @param {IntegrationKind} [kind] - Only fill this list; the other one is returned empty. Both are filled when omitted.
  * @returns {ISupportedIntegrations} Supported frameworks and validators.
  *
  * @example
@@ -70,23 +75,33 @@ const aliasesFor = (aliases: Record<string, string>, target: string): string[] =
  *
  * const { frameworks } = listSupportedIntegrations();
  * console.log(frameworks.map((f) => f.name));
+ *
+ * listSupportedIntegrations("validators").frameworks; // []
  * ```
  */
-export const listSupportedIntegrations = (): ISupportedIntegrations => ({
-  frameworks: (Object.keys(FRAMEWORK_PACKAGES) as SupportedFramework[]).map(
-    (name) => ({
-      aliases: aliasesFor(FRAMEWORK_ALIASES, name),
-      name,
-      package: FRAMEWORK_PACKAGES[name],
-    })
-  ),
-  validators: (Object.keys(COMPANION_TRANSFORMERS) as SupportedValidator[]).map(
-    (name) => ({
-      aliases: aliasesFor(VALIDATOR_ALIASES, name),
-      name,
-      package: COMPANION_TRANSFORMERS[name],
-    })
-  ),
+export const listSupportedIntegrations = (
+  kind?: IntegrationKind,
+): ISupportedIntegrations => ({
+  frameworks:
+    kind === "validators"
+      ? []
+      : (Object.keys(FRAMEWORK_PACKAGES) as SupportedFramework[]).map(
+          (name) => ({
+            aliases: aliasesFor(FRAMEWORK_ALIASES, name),
+            name,
+            package: FRAMEWORK_PACKAGES[name],
+          }),
+        ),
+  validators:
+    kind === "frameworks"
+      ? []
+      : (Object.keys(COMPANION_TRANSFORMERS) as SupportedValidator[]).map(
+          (name) => ({
+            aliases: aliasesFor(VALIDATOR_ALIASES, name),
+            name,
+            package: COMPANION_TRANSFORMERS[name],
+          }),
+        ),
 });
 
 /**

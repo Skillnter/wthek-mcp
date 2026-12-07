@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import {
   READ_ONLY_TOOL_ANNOTATIONS,
+  INTEGRATION_KINDS,
   RECOVERY_HINTS,
   STATUS_CLASS_FILTERS,
   SUPPORTED_FRAMEWORKS,
@@ -9,6 +10,7 @@ import {
 } from "./constants";
 import {
   auditErrorHandling,
+  checkErrorResponse,
   describeSupportedIntegrations,
   describeUnknownStatusQuery,
   detectProjectSetup,
@@ -20,14 +22,15 @@ import {
   resolveFramework,
   resolveValidator,
 } from "./tools";
-import type { StatusClassFilter } from "./interfaces";
+import type { IntegrationKind, StatusClassFilter } from "./interfaces";
+import { FINDING_FIELDS } from "./schemas";
 import { registerTool, toolFailure, toolSuccess } from "./utils";
 import { VERSION } from "./version";
 
 /**
  * Creates and configures the @wthek Model Context Protocol (MCP) server instance.
  * Registers HTTP status lookup, listing and recommendation, project detection, framework recipe,
- * integration listing and error-handling audit tools for AI coding agents.
+ * integration listing, error-handling audit and error response check tools for AI coding agents.
  *
  * @returns {McpServer} Initialized McpServer instance.
  *
@@ -100,11 +103,17 @@ export const createWthekMcpServer = (): McpServer => {
     },
   );
 
-  registerTool<{ statusClass?: StatusClassFilter; withErrorClassOnly: boolean }>(
+  registerTool<{
+    statusClass?: StatusClassFilter;
+    withErrorClassOnly: boolean;
+  }>(
     server,
     "list_http_statuses",
     {
-      annotations: { ...READ_ONLY_TOOL_ANNOTATIONS, title: "List HTTP status codes" },
+      annotations: {
+        ...READ_ONLY_TOOL_ANNOTATIONS,
+        title: "List HTTP status codes",
+      },
       description: [
         "List registered HTTP status codes in bulk, each with its numeric code, status name, reason phrase and matching http-error-kit class (when one exists).",
         'Filter with statusClass ("1xx" to "5xx") and withErrorClassOnly (true lists only codes that have a named http-error-kit class, which are the ones you can throw directly). With no filters every registered code is listed (about 65 entries).',
@@ -114,11 +123,15 @@ export const createWthekMcpServer = (): McpServer => {
         statusClass: z
           .enum(STATUS_CLASS_FILTERS)
           .optional()
-          .describe('Only list this class: "1xx", "2xx", "3xx", "4xx" or "5xx". Omit for all.'),
+          .describe(
+            'Only list this class: "1xx", "2xx", "3xx", "4xx" or "5xx". Omit for all.',
+          ),
         withErrorClassOnly: z
           .boolean()
           .default(false)
-          .describe("True to list only codes that have a named http-error-kit class"),
+          .describe(
+            "True to list only codes that have a named http-error-kit class",
+          ),
       },
       outputSchema: {
         count: z.number().describe("Number of listed codes"),
@@ -143,7 +156,10 @@ export const createWthekMcpServer = (): McpServer => {
     server,
     "recommend_http_status",
     {
-      annotations: { ...READ_ONLY_TOOL_ANNOTATIONS, title: "Recommend an HTTP error status" },
+      annotations: {
+        ...READ_ONLY_TOOL_ANNOTATIONS,
+        title: "Recommend an HTTP error status",
+      },
       description: [
         'Recommend the HTTP error status for a situation described in plain words, e.g. "user is logged in but not allowed to delete this post" or "payment provider timed out".',
         "Returns up to 3 candidates, best first. Each has the code, status name, http-error-kit class, why it fits, recommended headers, the words that matched, and insteadOf: the statuses it is commonly confused with (such as 401 vs 403, 400 vs 422, 404 vs 410, 409 vs 422, 429 vs 503, 500 vs 502) and when to use those instead.",
@@ -152,7 +168,9 @@ export const createWthekMcpServer = (): McpServer => {
       inputSchema: {
         situation: z
           .string()
-          .describe('What went wrong, in plain words, e.g. "email already registered"'),
+          .describe(
+            'What went wrong, in plain words, e.g. "email already registered"',
+          ),
       },
       outputSchema: {
         recommendations: z
@@ -161,7 +179,9 @@ export const createWthekMcpServer = (): McpServer => {
               className: z.string().optional(),
               code: z.number(),
               description: z.string(),
-              insteadOf: z.array(z.object({ code: z.number(), reason: z.string() })),
+              insteadOf: z.array(
+                z.object({ code: z.number(), reason: z.string() }),
+              ),
               matchedTerms: z.array(z.string()),
               name: z.string(),
               reason: z.string(),
@@ -169,7 +189,9 @@ export const createWthekMcpServer = (): McpServer => {
             }),
           )
           .describe("Up to 3 candidates, best first"),
-        summary: z.string().describe("Best match, or a hint when nothing matched"),
+        summary: z
+          .string()
+          .describe("Best match, or a hint when nothing matched"),
       },
       title: "Recommend an HTTP error status",
     },
@@ -180,7 +202,10 @@ export const createWthekMcpServer = (): McpServer => {
     server,
     "detect_project_setup",
     {
-      annotations: { ...READ_ONLY_TOOL_ANNOTATIONS, title: "Detect project setup" },
+      annotations: {
+        ...READ_ONLY_TOOL_ANNOTATIONS,
+        title: "Detect project setup",
+      },
       description: [
         "Detect which web framework, validation library and http-error-kit or @wthek packages a project uses, from the text of its package.json.",
         "Returns JSON with: frameworks and validators found (with the dependencies that revealed them), installedPackages, recommendedRecipe (the framework and validator to pass to get_framework_recipe), missingPackages (what the recipe needs that is not installed), nextSteps and a summary.",
@@ -205,7 +230,9 @@ export const createWthekMcpServer = (): McpServer => {
           .describe("http-error-kit and @wthek packages already installed"),
         missingPackages: z
           .array(z.string())
-          .describe("Packages the recommended recipe needs that are not installed"),
+          .describe(
+            "Packages the recommended recipe needs that are not installed",
+          ),
         nextSteps: z.array(z.string()).describe("What to do next, in order"),
         recommendedRecipe: z
           .object({
@@ -213,7 +240,9 @@ export const createWthekMcpServer = (): McpServer => {
             validator: z.enum(SUPPORTED_VALIDATORS).optional(),
           })
           .optional()
-          .describe("Arguments for get_framework_recipe, when a framework was found"),
+          .describe(
+            "Arguments for get_framework_recipe, when a framework was found",
+          ),
         summary: z.string().describe("One-line summary"),
         validators: z
           .array(
@@ -230,7 +259,10 @@ export const createWthekMcpServer = (): McpServer => {
       try {
         return toolSuccess(detectProjectSetup(packageJson));
       } catch (error) {
-        return toolFailure((error as Error).message, RECOVERY_HINTS.PACKAGE_JSON);
+        return toolFailure(
+          (error as Error).message,
+          RECOVERY_HINTS.PACKAGE_JSON,
+        );
       }
     },
   );
@@ -292,7 +324,7 @@ export const createWthekMcpServer = (): McpServer => {
     },
   );
 
-  registerTool<Record<string, never>>(
+  registerTool<{ kind?: IntegrationKind }>(
     server,
     "list_supported_integrations",
     {
@@ -301,10 +333,17 @@ export const createWthekMcpServer = (): McpServer => {
         title: "List supported integrations",
       },
       description: [
-        "List every framework and validation library that get_framework_recipe supports, with accepted aliases and the @wthek npm package each one uses. Takes no arguments.",
+        'List every framework and validation library that get_framework_recipe supports, with accepted aliases and the @wthek npm package each one uses. Pass kind ("frameworks" or "validators") to get only that list; the other comes back empty. Omit it for both.',
         "Call this before get_framework_recipe when you are unsure whether a framework is supported or what name to pass. Read-only, works offline.",
       ].join("\n\n"),
-      inputSchema: {},
+      inputSchema: {
+        kind: z
+          .enum(INTEGRATION_KINDS)
+          .optional()
+          .describe(
+            'Only list "frameworks" or "validators". Omit to list both.',
+          ),
+      },
       outputSchema: {
         frameworks: z
           .array(
@@ -327,7 +366,79 @@ export const createWthekMcpServer = (): McpServer => {
       },
       title: "List supported integrations",
     },
-    async () => toolSuccess(listSupportedIntegrations()),
+    async ({ kind }) => toolSuccess(listSupportedIntegrations(kind)),
+  );
+
+  registerTool<{
+    body: string;
+    headers: Record<string, string>;
+    status: number;
+  }>(
+    server,
+    "check_error_response",
+    {
+      annotations: {
+        ...READ_ONLY_TOOL_ANNOTATIONS,
+        title: "Check an HTTP error response",
+      },
+      description: [
+        "Check an HTTP error response that an API returned (status, headers and body) for problems clients will hit.",
+        "Finds: missing required headers (WWW-Authenticate on 401, Allow on 405, Retry-After on 429/503), an invalid Retry-After, a status in the body that differs from the response status, a body that does not match its Content-Type, RFC 9457 Problem Details with wrong member types or content type, stack traces or internal details (database errors, file paths) leaking to clients, and empty error bodies.",
+        "Returns JSON with: findings (rule, severity high/medium/low, message, suggestion), findingsCount, isProblemDetails, retryable, retryAdvice (whether and how a client should retry), the status name and http-error-kit class, and a summary.",
+        "Use this when debugging an error response from a running API or a test, or before documenting one. Use audit_error_handling to review the code that produced it. The response is analysed in memory only; nothing is executed, stored or sent anywhere.",
+      ].join("\n\n"),
+      inputSchema: {
+        body: z
+          .string()
+          .default("")
+          .describe(
+            "Raw response body text, unchanged. Leave empty if there is no body.",
+          ),
+        headers: z
+          .record(z.string())
+          .default({})
+          .describe(
+            'Response headers as name/value pairs, e.g. { "Content-Type": "application/json" }. Names are case-insensitive.',
+          ),
+        status: z
+          .number()
+          .int()
+          .describe("HTTP status code of the response, e.g. 429"),
+      },
+      outputSchema: {
+        className: z
+          .string()
+          .optional()
+          .describe("Matching http-error-kit class, if one exists"),
+        findings: z
+          .array(
+            z.object({
+              ...FINDING_FIELDS,
+              message: z.string(),
+            }),
+          )
+          .describe("Problems found, with fixes"),
+        findingsCount: z.number().describe("Number of problems found"),
+        isProblemDetails: z
+          .boolean()
+          .describe("True if the body is RFC 9457 Problem Details"),
+        name: z
+          .string()
+          .optional()
+          .describe("Status name, e.g. TOO_MANY_REQUESTS"),
+        retryable: z
+          .boolean()
+          .describe("True if a client may retry automatically"),
+        retryAdvice: z
+          .string()
+          .describe("Whether and how a client should retry"),
+        status: z.number().describe("The checked status code"),
+        summary: z.string().describe("One-line summary"),
+      },
+      title: "Check an HTTP error response",
+    },
+    async ({ body, headers, status }) =>
+      toolSuccess(checkErrorResponse({ body, headers, status })),
   );
 
   registerTool<{ code: string }>(
@@ -340,7 +451,7 @@ export const createWthekMcpServer = (): McpServer => {
       },
       description: [
         "Audit a code snippet for common HTTP error handling anti-patterns, such as manual status/json mutations, unhandled raw errors, generic Error throws and missing headersSent guards.",
-        "Also checks MCP code: hand-built error results, tool handlers that throw without a tool result, and MCP tool calls whose failures are not checked or not converted to HTTP errors.",
+        "Also finds errors created with http-errors, Boom or NestJS exceptions and lists exact http-error-kit replacements (line, from, to). Also checks MCP code: hand-built error results, tool handlers that throw without a tool result, and MCP tool calls whose failures are not checked or not converted to HTTP errors.",
         "Returns JSON with: hasIssues, issuesCount, summary, and issues (each with a rule id, severity high/medium/low, description, a suggested fix and the 1-based snippet lines where it was found; lines is empty when a finding is about something missing). An empty issues list means none of the known patterns matched, not that the code is correct.",
         "This is a fast pattern-based check, not a full AST parser or a replacement for review: expect occasional false positives and misses, and confirm findings by reading the code. Use get_framework_recipe for the recommended setup that fixes most findings, and lookup_http_status to pick the right error class.",
         "The snippet is analysed in memory only; nothing is executed, stored or sent anywhere.",
@@ -360,9 +471,17 @@ export const createWthekMcpServer = (): McpServer => {
             z.object({
               description: z.string(),
               lines: z.array(z.number()),
-              rule: z.string(),
-              severity: z.enum(["high", "medium", "low"]),
-              suggestion: z.string(),
+              replacements: z
+                .array(
+                  z.object({
+                    from: z.string(),
+                    line: z.number(),
+                    note: z.string().optional(),
+                    to: z.string(),
+                  }),
+                )
+                .optional(),
+              ...FINDING_FIELDS,
             }),
           )
           .describe("Detected anti-patterns with suggested fixes"),

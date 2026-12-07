@@ -13,4 +13,3 @@ export interface IHttpStatusLookupResult {
   recommendedHeaders: string[];
   rfcStandardUrl: string;
 }
-

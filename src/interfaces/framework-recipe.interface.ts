@@ -36,7 +36,6 @@ export interface IFrameworkRecipeResult {
   validator?: SupportedValidator;
 }
 
-
 /**
  * Template for a recipe whose code needs no framework-specific builder.
  * @interface
@@ -80,3 +79,8 @@ export interface ISupportedIntegrations {
   frameworks: ISupportedFramework[];
   validators: ISupportedValidator[];
 }
+
+/**
+ * Which list `list_supported_integrations` returns.
+ */
+export type IntegrationKind = "frameworks" | "validators";

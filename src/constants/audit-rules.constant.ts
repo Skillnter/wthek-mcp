@@ -1,4 +1,5 @@
 import type { IAuditRuleDefinition } from "../interfaces";
+import { findLibraryErrorReplacements } from "../utils/find-library-errors.util";
 
 /**
  * Standard audit rules for HTTP error handling in Node.js applications.
@@ -21,7 +22,7 @@ export const AUDIT_RULES: IAuditRuleDefinition[] = [
       "Direct manual response status and JSON payload mutation detected in route handler.",
     isMatch: (code: string): boolean => {
       return /res\s*\.\s*(?:status|sendStatus)\s*\([\s\S]*?\)(?:\s*\.\s*(?:json|send|end)\s*\([\s\S]*?\))?/.test(
-        code
+        code,
       );
     },
     linePattern: /\b(?:res|response)\s*\.\s*(?:status|sendStatus)\s*\(/,
@@ -35,10 +36,11 @@ export const AUDIT_RULES: IAuditRuleDefinition[] = [
       "Generic Error instantiated or thrown in application code without an HTTP status code.",
     isMatch: (code: string): boolean => {
       return /\b(?:throw\s+)?new\s+(?:Error|TypeError|RangeError|EvalError|ReferenceError)\s*\(|\bthrow\s+Error\s*\(/.test(
-        code
+        code,
       );
     },
-    linePattern: /\bnew\s+(?:Error|TypeError|RangeError|EvalError|ReferenceError)\s*\(|\bthrow\s+Error\s*\(/,
+    linePattern:
+      /\bnew\s+(?:Error|TypeError|RangeError|EvalError|ReferenceError)\s*\(|\bthrow\s+Error\s*\(/,
     rule: "no-generic-error-throw",
     severity: "medium",
     suggestion:
@@ -49,7 +51,7 @@ export const AUDIT_RULES: IAuditRuleDefinition[] = [
       "Manual reply status and send mutation detected in Fastify handler.",
     isMatch: (code: string): boolean => {
       return /reply\s*\.\s*(?:status|code)\s*\([\s\S]*?\)\s*\.\s*send/.test(
-        code
+        code,
       );
     },
     linePattern: /\breply\s*\.\s*(?:status|code)\s*\(/,
@@ -64,7 +66,7 @@ export const AUDIT_RULES: IAuditRuleDefinition[] = [
     isMatch: (code: string): boolean => {
       const isErrorHandler =
         /(?:\((?:err|error)[^,)]*,\s*(?:req|request)[^,)]*,\s*(?:res|response)[^,)]*,\s*next[^)]*\)\s*=>|function\s*\w*\s*\((?:err|error)[^,)]*,\s*(?:req|request)[^,)]*,\s*(?:res|response)[^,)]*,\s*next[^)]*\))/.test(
-          code
+          code,
         );
       return isErrorHandler && !/headersSent/.test(code);
     },
@@ -81,7 +83,7 @@ export const AUDIT_RULES: IAuditRuleDefinition[] = [
       const logsError =
         /console\.(error|warn)\s*\(/.test(code) ||
         /console\.log\s*\([\s\S]*?(?:new\s+\w*Error|\b(?:err|error|exception)\b)[\s\S]*?\)/.test(
-          code
+          code,
         );
 
       if (!logsError) {
@@ -92,7 +94,8 @@ export const AUDIT_RULES: IAuditRuleDefinition[] = [
         /throw\s+/.test(code) || /next\s*\(\s*(?:err|error|e)?\s*\)/.test(code);
       return !hasPropagation;
     },
-    linePattern: /console\.(?:error|warn)\s*\(|console\.log\s*\(.*\b(?:err|error|exception)\b/,
+    linePattern:
+      /console\.(?:error|warn)\s*\(|console\.log\s*\(.*\b(?:err|error|exception)\b/,
     rule: "no-swallowed-errors",
     severity: "medium",
     suggestion:
@@ -104,12 +107,13 @@ export const AUDIT_RULES: IAuditRuleDefinition[] = [
     isMatch: (code: string): boolean => {
       return (
         /res\s*\.\s*(?:status|sendStatus)\s*\(\s*(?:4\d\d|5\d\d)\s*\)/.test(
-          code
+          code,
         ) ||
         /reply\s*\.\s*(?:status|code)\s*\(\s*(?:4\d\d|5\d\d)\s*\)/.test(code)
       );
     },
-    linePattern: /\b(?:res|reply)\s*\.\s*(?:status|sendStatus|code)\s*\(\s*[45]\d\d\s*\)/,
+    linePattern:
+      /\b(?:res|reply)\s*\.\s*(?:status|sendStatus|code)\s*\(\s*[45]\d\d\s*\)/,
     rule: "no-magic-status-codes",
     severity: "low",
     suggestion:
@@ -161,5 +165,16 @@ export const AUDIT_RULES: IAuditRuleDefinition[] = [
     severity: "medium",
     suggestion:
       "Throw fromMcpError(result) when isError is true and fromMcpError(err) in the catch. User-fixable upstream errors keep their status; other failures become 502, 503 or 504.",
+  },
+  {
+    description:
+      "Errors created with another HTTP error library (http-errors, Boom or NestJS exceptions) instead of http-error-kit classes.",
+    findReplacements: findLibraryErrorReplacements,
+    isMatch: (code: string): boolean =>
+      findLibraryErrorReplacements(code).length > 0,
+    rule: "prefer-http-error-kit-classes",
+    severity: "low",
+    suggestion:
+      "Apply the replacements listed for this issue, so every error goes through the same @wthek middleware and response format.",
   },
 ];

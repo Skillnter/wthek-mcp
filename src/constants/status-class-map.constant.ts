@@ -53,4 +53,3 @@ export const STATUS_CLASS_MAP: Record<number, string> = {
   510: "NotExtendedError",
   511: "NetworkAuthenticationRequiredError",
 };
-

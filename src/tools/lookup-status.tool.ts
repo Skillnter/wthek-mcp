@@ -15,7 +15,7 @@ import type { IHttpStatusLookupResult } from "../interfaces";
  * Reverse index of http-error-kit class names (lowercase) to status codes.
  */
 const CLASS_NAME_TO_CODE: Record<string, number> = Object.keys(
-  STATUS_CLASS_MAP
+  STATUS_CLASS_MAP,
 ).reduce<Record<string, number>>((index, code) => {
   index[STATUS_CLASS_MAP[Number(code)].toLowerCase()] = Number(code);
   return index;
@@ -111,7 +111,7 @@ export const describeUnknownStatusQuery = (query: number | string): string => {
  * ```
  */
 export const lookupHttpStatus = (
-  query: number | string
+  query: number | string,
 ): IHttpStatusLookupResult => {
   const code = resolveStatusCode(query);
   const name = getStatusName(code);
@@ -145,4 +145,3 @@ export const lookupHttpStatus = (
     rfcStandardUrl: `https://httpstatuses.com/${code}`,
   };
 };
-

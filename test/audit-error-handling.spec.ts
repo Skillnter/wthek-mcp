@@ -9,7 +9,7 @@ import {
 
 describe("*** Testing auditErrorHandling ***", () => {
   it("should verify exported constants and all root exports", () => {
-    expect(AUDIT_RULES).toHaveLength(10);
+    expect(AUDIT_RULES).toHaveLength(11);
     expect(STATUS_CLASS_MAP[404]).toBe("NotFoundError");
     expect(STATUS_HEADERS_MAP[401]).toContain("WWW-Authenticate");
     expect(COMPANION_TRANSFORMERS.zod).toBe("@wthek/zod-transformer");
@@ -40,7 +40,9 @@ describe("*** Testing auditErrorHandling ***", () => {
     expect(result.hasIssues).toBe(false);
     expect(result.issuesCount).toBe(0);
     expect(result.issues).toHaveLength(0);
-    expect(result.summary).toContain("No common error handling anti-patterns detected");
+    expect(result.summary).toContain(
+      "No common error handling anti-patterns detected",
+    );
   });
 
   it("should report 0 issues for normal non-error console logs", () => {
@@ -69,11 +71,15 @@ describe("*** Testing auditErrorHandling ***", () => {
     expect(result.hasIssues).toBe(true);
     expect(result.issuesCount).toBe(2);
 
-    const genericIssue = result.issues.find((i) => i.rule === "no-generic-error-throw");
+    const genericIssue = result.issues.find(
+      (i) => i.rule === "no-generic-error-throw",
+    );
     expect(genericIssue).toBeDefined();
     expect(genericIssue?.suggestion).toContain("http-error-kit");
 
-    const swallowedIssue = result.issues.find((i) => i.rule === "no-swallowed-errors");
+    const swallowedIssue = result.issues.find(
+      (i) => i.rule === "no-swallowed-errors",
+    );
     expect(swallowedIssue).toBeDefined();
   });
 
@@ -87,11 +93,15 @@ describe("*** Testing auditErrorHandling ***", () => {
     const result = auditErrorHandling(badCode);
     expect(result.hasIssues).toBe(true);
 
-    const manualStatusIssue = result.issues.find((i) => i.rule === "no-manual-status-json");
+    const manualStatusIssue = result.issues.find(
+      (i) => i.rule === "no-manual-status-json",
+    );
     expect(manualStatusIssue).toBeDefined();
     expect(manualStatusIssue?.severity).toBe("high");
 
-    const magicCodeIssue = result.issues.find((i) => i.rule === "no-magic-status-codes");
+    const magicCodeIssue = result.issues.find(
+      (i) => i.rule === "no-magic-status-codes",
+    );
     expect(magicCodeIssue).toBeDefined();
     expect(magicCodeIssue?.severity).toBe("low");
   });
@@ -105,7 +115,9 @@ describe("*** Testing auditErrorHandling ***", () => {
 
     const result = auditErrorHandling(badCode);
     expect(result.hasIssues).toBe(true);
-    const issue = result.issues.find((i) => i.rule === "no-generic-error-throw");
+    const issue = result.issues.find(
+      (i) => i.rule === "no-generic-error-throw",
+    );
     expect(issue).toBeDefined();
     expect(issue?.severity).toBe("medium");
   });
@@ -119,7 +131,9 @@ describe("*** Testing auditErrorHandling ***", () => {
 
     const result = auditErrorHandling(badCode);
     expect(result.hasIssues).toBe(true);
-    const issue = result.issues.find((i) => i.rule === "no-manual-fastify-code-send");
+    const issue = result.issues.find(
+      (i) => i.rule === "no-manual-fastify-code-send",
+    );
     expect(issue).toBeDefined();
     expect(issue?.severity).toBe("high");
   });
@@ -133,7 +147,9 @@ describe("*** Testing auditErrorHandling ***", () => {
 
     const result = auditErrorHandling(badCode);
     expect(result.hasIssues).toBe(true);
-    const issue = result.issues.find((i) => i.rule === "require-headers-sent-check");
+    const issue = result.issues.find(
+      (i) => i.rule === "require-headers-sent-check",
+    );
     expect(issue).toBeDefined();
     expect(issue?.severity).toBe("high");
   });
@@ -147,7 +163,9 @@ describe("*** Testing auditErrorHandling ***", () => {
 
     const result = auditErrorHandling(badCode);
     expect(result.hasIssues).toBe(true);
-    const issue = result.issues.find((i) => i.rule === "require-headers-sent-check");
+    const issue = result.issues.find(
+      (i) => i.rule === "require-headers-sent-check",
+    );
     expect(issue).toBeDefined();
   });
 
@@ -167,7 +185,6 @@ describe("*** Testing auditErrorHandling ***", () => {
     expect(issue?.severity).toBe("medium");
   });
 
-
   it("should not flag Express handler if res.headersSent check is present", () => {
     const code = `
       app.use((err, req, res, next) => {
@@ -179,7 +196,9 @@ describe("*** Testing auditErrorHandling ***", () => {
     `;
 
     const result = auditErrorHandling(code);
-    const issue = result.issues.find((i) => i.rule === "require-headers-sent-check");
+    const issue = result.issues.find(
+      (i) => i.rule === "require-headers-sent-check",
+    );
     expect(issue).toBeUndefined();
   });
 
@@ -203,11 +222,13 @@ describe("*** Testing auditErrorHandling ***", () => {
       'app.get("/a", (req, res) => {',
       "  res.status(404).json({ error: 1 });",
       "});",
-      "throw new Error(\"boom\");",
+      'throw new Error("boom");',
     ].join("\n");
 
     const result = auditErrorHandling(code);
-    const byRule = Object.fromEntries(result.issues.map((i) => [i.rule, i.lines]));
+    const byRule = Object.fromEntries(
+      result.issues.map((i) => [i.rule, i.lines]),
+    );
     expect(byRule["no-manual-status-json"]).toEqual([2]);
     expect(byRule["no-magic-status-codes"]).toEqual([2]);
     expect(byRule["no-generic-error-throw"]).toEqual([4]);
@@ -223,7 +244,9 @@ describe("*** Testing auditErrorHandling ***", () => {
       suggestion: "none",
     });
     try {
-      const issue = auditErrorHandling("x").issues.find((i) => i.rule === "test-rule");
+      const issue = auditErrorHandling("x").issues.find(
+        (i) => i.rule === "test-rule",
+      );
       expect(issue?.lines).toEqual([]);
     } finally {
       AUDIT_RULES.splice(0, AUDIT_RULES.length, ...original);
@@ -243,8 +266,12 @@ describe("*** Testing auditErrorHandling ***", () => {
     ].join("\n");
 
     const rules = auditErrorHandling(code).issues;
-    expect(rules.find((i) => i.rule === "require-mcp-tool-error-result")?.lines).toEqual([1]);
-    expect(rules.find((i) => i.rule === "no-manual-mcp-error-result")?.lines).toEqual([5]);
+    expect(
+      rules.find((i) => i.rule === "require-mcp-tool-error-result")?.lines,
+    ).toEqual([1]);
+    expect(
+      rules.find((i) => i.rule === "no-manual-mcp-error-result")?.lines,
+    ).toEqual([5]);
   });
 
   it("should not flag MCP tool handlers that return toMcpToolResult", () => {
@@ -283,12 +310,38 @@ describe("*** Testing auditErrorHandling ***", () => {
         throw new BadGatewayError("Upstream failed");
       }
     `;
-    expect(auditErrorHandling(handled).issues.map((i) => i.rule)).toEqual(["use-from-mcp-error"]);
+    expect(auditErrorHandling(handled).issues.map((i) => i.rule)).toEqual([
+      "use-from-mcp-error",
+    ]);
 
     const converted = `
       const result = await mcpClient.callTool({ name: "get_user", arguments: { id } });
       if (result.isError) throw fromMcpError(result);
     `;
     expect(auditErrorHandling(converted).hasIssues).toBe(false);
+  });
+
+  it("should list exact replacements for errors from other libraries", () => {
+    const code = [
+      'app.get("/a", () => {',
+      '  throw Boom.notFound("missing");',
+      "});",
+      'throw new HttpException("Taken", HttpStatus.CONFLICT);',
+    ].join("\n");
+
+    const issue = auditErrorHandling(code).issues.find(
+      (i) => i.rule === "prefer-http-error-kit-classes",
+    );
+    expect(issue?.severity).toBe("low");
+    expect(issue?.lines).toEqual([2, 4]);
+    expect(issue?.replacements?.map((r) => r.to)).toEqual([
+      "new NotFoundError(",
+      "new ConflictError(",
+    ]);
+  });
+
+  it("should not report replacements for rules without them", () => {
+    const issue = auditErrorHandling("throw new Error('x');").issues[0];
+    expect(issue.replacements).toBeUndefined();
   });
 });
