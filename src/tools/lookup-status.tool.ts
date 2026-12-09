@@ -3,6 +3,7 @@ import {
   getStatusCode,
   getStatusDescription,
   getStatusName,
+  getStatusReferenceUrl,
   isClientError,
   isServerError,
 } from "http-response-status-code";
@@ -142,6 +143,6 @@ export const lookupHttpStatus = (
     isServerError: Boolean(serverErr),
     name,
     recommendedHeaders,
-    rfcStandardUrl: `https://httpstatuses.com/${code}`,
+    rfcStandardUrl: getStatusReferenceUrl(code),
   };
 };

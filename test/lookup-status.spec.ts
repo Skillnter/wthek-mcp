@@ -1,4 +1,7 @@
-import { describeUnknownStatusQuery, lookupHttpStatus } from "../src";
+import {
+  describeUnknownStatusQuery,
+  lookupHttpStatus,
+} from "../src";
 
 describe("*** Testing lookupHttpStatus ***", () => {
   it("should look up status code by numeric code", () => {
@@ -10,7 +13,9 @@ describe("*** Testing lookupHttpStatus ***", () => {
     expect(result.className).toBe("NotFoundError");
     expect(result.isClientError).toBe(true);
     expect(result.isServerError).toBe(false);
-    expect(result.rfcStandardUrl).toBe("https://httpstatuses.com/404");
+    expect(result.rfcStandardUrl).toBe(
+      "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.5",
+    );
     expect(result.exampleSnippet).toContain(
       'import { NotFoundError } from "http-error-kit";',
     );
@@ -108,5 +113,14 @@ describe("*** Testing describeUnknownStatusQuery ***", () => {
     const message = describeUnknownStatusQuery(" foo bar ");
     expect(message).toContain('"foo bar" does not match');
     expect(message).toContain("NotFoundError");
+  });
+
+  it("should link each status to its specification, or unregistered ones to the IANA registry", () => {
+    expect(lookupHttpStatus(429).rfcStandardUrl).toBe(
+      "https://www.rfc-editor.org/rfc/rfc6585.html",
+    );
+    expect(lookupHttpStatus(419).rfcStandardUrl).toBe(
+      "https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml",
+    );
   });
 });
