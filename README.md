@@ -180,7 +180,7 @@ Provides RFC metadata, recommended headers, and exact `http-error-kit` class imp
   "isServerError": false,
   "name": "NOT_FOUND",
   "recommendedHeaders": [],
-  "rfcStandardUrl": "https://httpstatuses.com/404"
+  "rfcStandardUrl": "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.5"
 }
 ```
 

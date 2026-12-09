@@ -87,7 +87,11 @@ export const createWthekMcpServer = (): McpServer => {
         recommendedHeaders: z
           .array(z.string())
           .describe("Response headers this status should usually include"),
-        rfcStandardUrl: z.string().describe("Reference page for this status"),
+        rfcStandardUrl: z
+          .string()
+          .describe(
+            "Specification that defines this status, from the IANA registry (the RFC section), or the registry itself for unregistered codes",
+          ),
       },
       title: "Look up HTTP status code",
     },
