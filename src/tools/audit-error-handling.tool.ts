@@ -3,47 +3,43 @@ import type {
   IAuditIssue,
   IAuditResult,
   IAuditRuleDefinition,
+  IScannedCode,
 } from "../interfaces";
+import { scanCode } from "../utils/scan-code.util";
 
 /**
- * Returns the 1-based numbers of the lines that match a single-line pattern.
- */
-const findLines = (code: string, pattern: RegExp): number[] =>
-  code.split(/\r?\n/).reduce<number[]>((lines, line, index) => {
-    if (pattern.test(line)) {
-      lines.push(index + 1);
-    }
-    return lines;
-  }, []);
-
-/**
- * Builds the issue for a matched rule, with exact replacements when the rule has them.
+ * Builds the issue for a rule, or `null` when it does not match. Rules with
+ * exact replacements report the lines of their replacements.
  */
 const buildIssue = (
   ruleDef: IAuditRuleDefinition,
-  code: string,
-): IAuditIssue => {
+  source: IScannedCode,
+): IAuditIssue | null => {
+  const lines = ruleDef.findLines(source);
+  if (lines.length === 0) {
+    return null;
+  }
   const issue: IAuditIssue = {
     description: ruleDef.description,
-    lines: ruleDef.linePattern ? findLines(code, ruleDef.linePattern) : [],
+    lines,
     rule: ruleDef.rule,
     severity: ruleDef.severity,
     suggestion: ruleDef.suggestion,
   };
   if (ruleDef.findReplacements) {
-    issue.replacements = ruleDef.findReplacements(code);
-    issue.lines = issue.replacements
-      .map((replacement) => replacement.line)
-      .filter((line, index, lines) => lines.indexOf(line) === index);
+    issue.replacements = ruleDef.findReplacements(source);
   }
   return issue;
 };
 
 /**
  * Audits a source code snippet for common HTTP error handling anti-patterns.
- * Uses pattern heuristics to detect unhandled exceptions, raw status mutations,
- * missing headersSent checks, swallowed errors and MCP error handling, and suggests @wthek
- * improvements. Each finding lists the snippet lines where it was found.
+ * Uses pattern heuristics to detect error responses written by hand, generic
+ * and literal throws, missing headersSent checks, swallowed errors, empty
+ * catch blocks, stack traces sent to clients and MCP error handling, and
+ * suggests @wthek improvements. Comments and strings are ignored, and each
+ * check looks at the block or function a finding is in. Each finding lists
+ * the snippet lines where it was found. Runs in linear time.
  *
  * @param {string} code - Source code string to audit.
  * @returns {IAuditResult} Diagnostic audit findings with actionable suggestions.
@@ -61,11 +57,13 @@ const buildIssue = (
  * ```
  */
 export const auditErrorHandling = (code: string): IAuditResult => {
+  const source = scanCode(code);
   const issues: IAuditIssue[] = [];
 
   for (const ruleDef of AUDIT_RULES) {
-    if (ruleDef.isMatch(code)) {
-      issues.push(buildIssue(ruleDef, code));
+    const issue = buildIssue(ruleDef, source);
+    if (issue) {
+      issues.push(issue);
     }
   }
 

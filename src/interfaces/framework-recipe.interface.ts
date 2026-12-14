@@ -37,21 +37,6 @@ export interface IFrameworkRecipeResult {
 }
 
 /**
- * Template for a recipe whose code needs no framework-specific builder.
- * @interface
- */
-export interface IRecipeTemplate {
-  /** Recipe summary, without a trailing period. Defaults to a generic setup summary. */
-  description?: string;
-  /** Code lines of the recipe. */
-  lines: string[];
-  /** Primary @wthek package of the recipe. */
-  pkg: string;
-  /** Setup steps after the install step. Defaults to the generic steps. */
-  steps?: string[];
-}
-
-/**
  * A framework supported by `get_framework_recipe`.
  * @interface
  */

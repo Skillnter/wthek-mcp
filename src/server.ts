@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import {
   READ_ONLY_TOOL_ANNOTATIONS,
+  INPUT_LIMITS,
   INTEGRATION_KINDS,
   RECOVERY_HINTS,
   STATUS_CLASS_FILTERS,
@@ -60,13 +61,14 @@ export const createWthekMcpServer = (): McpServer => {
       },
       description: [
         "Look up an HTTP status code and get its standard name, reason phrase, recommended response headers, RFC reference link, and the matching http-error-kit error class with a ready-to-use throw snippet.",
-        'Accepts a 3-digit code ("404"), a status name in any case or spacing ("NOT_FOUND", "not found"), or an http-error-kit class name ("NotFoundError") for reverse lookup. Matching is exact after normalising case and spacing; there is no fuzzy matching.',
+        'Accepts a 3-digit code ("404"), a status name in any case or spacing ("NOT_FOUND", "not found"), an http-error-kit class name ("NotFoundError") for reverse lookup, or a name used by http-errors, Boom or NestJS ("payload too large"). Matching is exact after normalising case and spacing; there is no fuzzy matching.',
         "Use this when you know the code or name and need its details. Use recommend_http_status to pick a status from a described situation, list_http_statuses to browse all codes, get_framework_recipe to set up error handling, and audit_error_handling to review existing code.",
         "Unknown input returns an error result explaining why, including the class (e.g. 2xx) of unregistered codes such as 299. Read-only, works offline, no authentication or rate limits.",
       ].join("\n\n"),
       inputSchema: {
         query: z
           .string()
+          .max(INPUT_LIMITS.query)
           .describe(
             'HTTP status code (e.g. "404"), status name (e.g. "NOT_FOUND", "not found") or http-error-kit class name (e.g. "NotFoundError")',
           ),
@@ -172,6 +174,7 @@ export const createWthekMcpServer = (): McpServer => {
       inputSchema: {
         situation: z
           .string()
+          .max(INPUT_LIMITS.situation)
           .describe(
             'What went wrong, in plain words, e.g. "email already registered"',
           ),
@@ -218,7 +221,10 @@ export const createWthekMcpServer = (): McpServer => {
       inputSchema: {
         packageJson: z
           .string()
-          .describe("Full text of the project's package.json file"),
+          .max(INPUT_LIMITS.packageJson)
+          .describe(
+            "Full text of the project's package.json file, up to 200,000 characters",
+          ),
       },
       outputSchema: {
         frameworks: z
@@ -288,11 +294,13 @@ export const createWthekMcpServer = (): McpServer => {
       inputSchema: {
         framework: z
           .string()
+          .max(INPUT_LIMITS.framework)
           .describe(
             `Web framework or protocol: ${SUPPORTED_FRAMEWORKS.join(", ")}. Protocol integrations: mcp for errors in your own MCP server's tools, and mcp-client for an API that calls an MCP server or agent (use mcp-client together with the recipe for that API's web framework). Aliases such as next, nest, cloudflare, bun, deno, apollo, grpc and mcp-server are accepted.`,
           ),
         validator: z
           .string()
+          .max(INPUT_LIMITS.framework)
           .default("")
           .describe(
             `Optional validation library: ${SUPPORTED_VALIDATORS.join(", ")}. Leave empty if none is used.`,
@@ -394,12 +402,16 @@ export const createWthekMcpServer = (): McpServer => {
       inputSchema: {
         body: z
           .string()
+          .max(INPUT_LIMITS.body)
           .default("")
           .describe(
-            "Raw response body text, unchanged. Leave empty if there is no body.",
+            "Raw response body text, unchanged, up to 300,000 characters. Leave empty if there is no body.",
           ),
         headers: z
-          .record(z.string())
+          .record(
+            z.string().max(INPUT_LIMITS.headerName),
+            z.string().max(INPUT_LIMITS.headerValue),
+          )
           .default({})
           .describe(
             'Response headers as name/value pairs, e.g. { "Content-Type": "application/json" }. Names are case-insensitive.',
@@ -454,17 +466,18 @@ export const createWthekMcpServer = (): McpServer => {
         title: "Audit HTTP error handling",
       },
       description: [
-        "Audit a code snippet for common HTTP error handling anti-patterns, such as manual status/json mutations, unhandled raw errors, generic Error throws and missing headersSent guards.",
+        "Audit a code snippet for common HTTP error handling anti-patterns, such as error responses written by hand, generic Error throws, thrown strings and objects, swallowed errors, empty catch blocks, stack traces sent to clients and missing headersSent guards.",
         "Also finds errors created with http-errors, Boom or NestJS exceptions and lists exact http-error-kit replacements (line, from, to). Also checks MCP code: hand-built error results, tool handlers that throw without a tool result, and MCP tool calls whose failures are not checked or not converted to HTTP errors.",
-        "Returns JSON with: hasIssues, issuesCount, summary, and issues (each with a rule id, severity high/medium/low, description, a suggested fix and the 1-based snippet lines where it was found; lines is empty when a finding is about something missing). An empty issues list means none of the known patterns matched, not that the code is correct.",
-        "This is a fast pattern-based check, not a full AST parser or a replacement for review: expect occasional false positives and misses, and confirm findings by reading the code. Use get_framework_recipe for the recommended setup that fixes most findings, and lookup_http_status to pick the right error class.",
+        "Returns JSON with: hasIssues, issuesCount, summary, and issues (each with a rule id, severity high/medium/low, description, a suggested fix and the 1-based snippet lines where it was found; for something missing, the line of the handler or call it is missing from). An empty issues list means none of the known patterns matched, not that the code is correct.",
+        "This is a fast pattern-based check, not a full AST parser or a replacement for review: it ignores comments and strings and checks the block or function each finding is in, but expect occasional false positives and misses, and confirm findings by reading the code. Use get_framework_recipe for the recommended setup that fixes most findings, and lookup_http_status to pick the right error class.",
         "The snippet is analysed in memory only; nothing is executed, stored or sent anywhere.",
       ].join("\n\n"),
       inputSchema: {
         code: z
           .string()
+          .max(INPUT_LIMITS.code)
           .describe(
-            "Source code snippet to audit, e.g. a route handler or error middleware",
+            "Source code snippet to audit, e.g. a route handler or error middleware, up to 300,000 characters",
           ),
       },
       outputSchema: {

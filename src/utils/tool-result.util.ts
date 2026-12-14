@@ -1,6 +1,6 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { toMcpToolResult } from "@wthek/mcp-error-formatter";
-import { UnprocessableEntityError } from "http-error-kit";
+import { UnprocessableContentError } from "http-error-kit";
 
 /**
  * Wraps a successful result as both readable text and structured content.
@@ -26,7 +26,7 @@ export const toolFailure = (
   message: string,
   recoveryHint: string,
 ): CallToolResult =>
-  toMcpToolResult(new UnprocessableEntityError(message), {
+  toMcpToolResult(new UnprocessableContentError(message), {
     includeStatusCode: false,
     recoveryHint,
   }) as CallToolResult;

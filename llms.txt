@@ -55,18 +55,19 @@ Looks up RFC standards, descriptions, error class names, and recommended headers
 Provides verified setup recipes and package lists for web frameworks and validation libraries.
 - **Parameters**:
   - `framework` (string: "express" | "fastify" | "hono" | "koa" | "nestjs" | "restify" | "nextjs" | "workers" | "elysia" | "oak" | "graphql" | "trpc" | "connect" | "mcp" | "mcp-client"; case-insensitive, aliases like "next", "cloudflare", "nest", "mcp-server", "mcp-gateway" accepted. "mcp" and "mcp-client" are protocol integrations, not web frameworks: "mcp" for errors in your own MCP server's tools (`toMcpToolResult`), "mcp-client" for an API calling an MCP server or agent (`fromMcpError`), used together with the recipe for that API's web framework)
-  - `validator` (optional string: "zod" | "typebox" | "valibot")
-- **Returns**: Required npm packages and full copy-paste TypeScript setup.
+  - `validator` (optional string: "zod" | "typebox" | "valibot"; ignored by the MCP recipes, whose input the MCP SDK validates)
+- **Returns**: Required npm packages and full copy-paste TypeScript setup: the error handler, the unknown-route handler where the framework has one, a route that throws a kit error and, with a validator, a route whose invalid input becomes a 400 through the transformer. Every recipe is type-checked in strict TypeScript and run against a real server before release.
 - **Unsupported input**: error result listing valid options; nothing is substituted. Call `list_supported_integrations` first if unsure.
 
 ### 3. `audit_error_handling`
 Audits source code for common error handling anti-patterns.
-- **Parameters**: `code` (string: source code to analyze)
+- **Parameters**: `code` (string: source code to analyze, up to 300,000 characters)
 - **Returns**: List of detected anti-patterns, severities, descriptions, and `@wthek` remediation recommendations.
-- **Returns per issue**: rule, severity, description, suggestion and `lines` (1-based snippet lines; empty when the finding is about something missing).
+- **Returns per issue**: rule, severity, description, suggestion and `lines` (1-based snippet lines; for something missing, the line of the handler or call it is missing from).
+- **Rules**: error statuses set by hand on `res`/`reply` (not 2xx, not variables), missing `res.headersSent` in Express error handlers, stack traces sent in responses, generic `new Error()`, thrown strings/numbers/objects, catch blocks and `.catch()` that only log, empty catch blocks (unless a comment explains), magic 4xx/5xx literals.
 - **Other libraries**: rule `prefer-http-error-kit-classes` lists exact `replacements` ({ line, from, to, note? }) for http-errors, Boom and NestJS exceptions, e.g. `Boom.notFound(` -> `new NotFoundError(`.
 - **MCP checks**: hand-built `isError: true` results, tool handlers that throw without `toMcpToolResult`, `callTool` results without an `isError` check, failed calls not converted with `fromMcpError`.
-- **Note**: fast pattern-based heuristic, not an AST parser; an empty result means no known pattern matched, not that the code is correct.
+- **Note**: fast pattern-based heuristic, not an AST parser; it ignores comments and strings, checks the block or function each finding is in, and runs in linear time. An empty result means no known pattern matched, not that the code is correct.
 
 ### 4. `list_supported_integrations`
 Lists supported frameworks and validators with accepted aliases and their `@wthek` packages.
