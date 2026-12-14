@@ -762,17 +762,24 @@ The original author of the project is [Himanshu Bansal][skillnter]
 
 ---
 
-## Donations
+## Sponsorship & Support
 
-**This is all voluntary work**, so if you want to support my efforts you can:
+`@wthek/mcp` is free and open source. If it saves you time, here is how you can support its development.
 
+### For companies
+
+- **Sponsor the project:** [GitHub Sponsors](https://github.com/sponsors/Skillnter). Company sponsors get their logo in this README.
+- **Enterprise support:** available as part of the [Tidelift Subscription](https://tidelift.com/funding/github/npm/@wthek/mcp). Tidelift gives you commercial support and maintenance for the open-source dependencies you use, and pays the maintainers of the exact packages you depend on.
+
+### For individuals
+
+- [GitHub Sponsors](https://github.com/sponsors/Skillnter)
 - [Buy Me A Coffee](https://www.buymeacoffee.com/skillnter)
 - [PayPal](https://www.paypal.me/skillnte)
-- [GitHub Sponsor](https://github.com/sponsors/Skillnter)
 - [Patreon](https://www.patreon.com/skillnter)
 - [Open Collective](https://opencollective.com/skillnter)
 
-You can also use the following cryptocurrency addresses:
+You can also use the following:
 
 ![BTC: bc1p22h4nsad5d8ketyhuvf0vyva6unttxwzzqvkty5r839as0mlclgs72d3mf](https://img.shields.io/badge/BTC-bc1p22h4nsad5d8ketyhuvf0vyva6unttxwzzqvkty5r839as0mlclgs72d3mf-brightgreen)
 
