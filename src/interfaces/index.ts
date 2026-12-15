@@ -21,6 +21,7 @@ export type {
   IDetectedIntegration,
   IPackageSignal,
   IProjectSetupResult,
+  IProjectWarning,
   IRecommendedRecipe,
 } from "./project-setup.interface";
 export type {

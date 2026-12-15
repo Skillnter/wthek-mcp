@@ -18,6 +18,7 @@ export { RECOVERY_HINTS } from "./recovery-hints.constant";
 export {
   ERROR_KIT_PACKAGES,
   FRAMEWORK_SIGNALS,
+  PACKAGE_WARNINGS,
   VALIDATOR_SIGNALS,
 } from "./project-detection.constant";
 export { STATUS_SCENARIOS } from "./status-scenarios.constant";

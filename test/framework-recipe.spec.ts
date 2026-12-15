@@ -7,6 +7,7 @@ const PRIMARY: Record<string, string> = {
   express: "@wthek/express-middleware",
   fastify: "@wthek/fastify-middleware",
   graphql: "@wthek/graphql-error-formatter",
+  "graphql-yoga": "@wthek/graphql-error-formatter",
   hono: "@wthek/hono-middleware",
   koa: "@wthek/koa-middleware",
   nestjs: "@wthek/nestjs-middleware",
@@ -80,6 +81,31 @@ describe("*** Testing getFrameworkRecipe ***", () => {
     ["nextjs", "const notFound = KitNextNotFoundHandler();"],
   ])("answers unknown %s routes with the kit's 404", (framework, line) => {
     expect(getFrameworkRecipe(framework).code).toContain(line);
+  });
+
+  it("uses Apollo Server for graphql and points Yoga users at their recipe", () => {
+    const recipe = getFrameworkRecipe("apollo", "zod");
+    expect(recipe.framework).toBe("graphql");
+    expect(recipe.code).toContain('from "@apollo/server"');
+    expect(recipe.code).toContain("formatGraphQLError(formattedError, error");
+    expect(recipe.instructions[1]).toContain("graphql-yoga recipe");
+  });
+
+  it("uses createYogaMaskError for GraphQL Yoga", () => {
+    for (const name of ["graphql-yoga", "Yoga"]) {
+      const recipe = getFrameworkRecipe(name, "valibot");
+      expect(recipe.framework).toBe("graphql-yoga");
+      expect(recipe.code).not.toContain("@apollo/server");
+      expect(recipe.code).toContain(
+        'import { createSchema, createYoga } from "graphql-yoga";',
+      );
+      expect(recipe.code).toContain(
+        "maskedErrors: { maskError: createYogaMaskError({ log: true }) },",
+      );
+      expect(recipe.code).toContain("createServer(yoga).listen(4000);");
+      expect(recipe.description).toContain("GraphQL Yoga");
+      expect(recipe.instructions[1]).toContain("Node.js 22.15");
+    }
   });
 
   it("uses createKitErrorFormatter with handleUnknownErrors for tRPC", () => {

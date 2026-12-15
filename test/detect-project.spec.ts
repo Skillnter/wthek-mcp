@@ -2,6 +2,7 @@ import {
   ERROR_KIT_PACKAGES,
   FRAMEWORK_PACKAGES,
   FRAMEWORK_SIGNALS,
+  PACKAGE_WARNINGS,
   VALIDATOR_SIGNALS,
   detectProjectSetup,
 } from "../src";
@@ -93,6 +94,45 @@ describe("*** Testing detectProjectSetup ***", () => {
     expect(result.nextSteps[3]).toContain('"mcp-client"');
   });
 
+  it("should recommend the Yoga recipe for GraphQL Yoga, not graphql", () => {
+    const result = detectProjectSetup(
+      pkg({ graphql: "16", "graphql-yoga": "6", zod: "4" }),
+    );
+
+    expect(result.frameworks).toEqual([
+      { detectedFrom: ["graphql-yoga"], name: "graphql-yoga" },
+    ]);
+    expect(result.recommendedRecipe).toEqual({
+      framework: "graphql-yoga",
+      validator: "zod",
+    });
+    expect(result.warnings).toEqual([]);
+  });
+
+  it("should still find Apollo Server next to GraphQL Yoga", () => {
+    const result = detectProjectSetup(
+      pkg({ "@apollo/server": "5", graphql: "16", "graphql-yoga": "6" }),
+    );
+
+    expect(result.frameworks).toEqual([
+      { detectedFrom: ["graphql-yoga"], name: "graphql-yoga" },
+      { detectedFrom: ["@apollo/server"], name: "graphql" },
+    ]);
+  });
+
+  it("should warn that @oakserver/oak needs a move to @oak/oak", () => {
+    const result = detectProjectSetup(pkg({ "@oakserver/oak": "14" }));
+
+    expect(result.recommendedRecipe).toEqual({ framework: "oak" });
+    expect(result.warnings).toEqual([
+      expect.objectContaining({ framework: "oak", package: "@oakserver/oak" }),
+    ]);
+    expect(result.nextSteps[0]).toBe(result.warnings[0].message);
+    expect(result.nextSteps[0]).toContain("deno add jsr:@oak/oak");
+    expect(result.nextSteps[1]).toContain('framework "oak"');
+    expect(detectProjectSetup(pkg({ "@oak/oak": "17" })).warnings).toEqual([]);
+  });
+
   it("should recommend the MCP recipe when the MCP SDK is the only framework", () => {
     const result = detectProjectSetup(
       pkg({ "@modelcontextprotocol/sdk": "1", zod: "3" }),
@@ -130,6 +170,12 @@ describe("*** Testing detectProjectSetup ***", () => {
   it("should only point at supported frameworks and validators", () => {
     for (const signal of FRAMEWORK_SIGNALS) {
       expect(FRAMEWORK_PACKAGES[signal.name]).toBeDefined();
+    }
+    for (const warning of PACKAGE_WARNINGS) {
+      const signal = FRAMEWORK_SIGNALS.find(
+        (s) => s.name === warning.framework,
+      );
+      expect(signal?.packages).toContain(warning.package);
     }
     expect(VALIDATOR_SIGNALS.map((s) => s.name).sort()).toEqual([
       "typebox",

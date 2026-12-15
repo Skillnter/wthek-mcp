@@ -1,12 +1,14 @@
 import {
   ERROR_KIT_PACKAGES,
   FRAMEWORK_SIGNALS,
+  PACKAGE_WARNINGS,
   VALIDATOR_SIGNALS,
 } from "../constants";
 import type {
   IDetectedIntegration,
   IPackageSignal,
   IProjectSetupResult,
+  IProjectWarning,
   SupportedFramework,
   SupportedValidator,
 } from "../interfaces";
@@ -61,18 +63,27 @@ const readDependencyNames = (packageJson: UnknownRecord): string[] => {
   return names.filter((name, index) => names.indexOf(name) === index);
 };
 
+/**
+ * Finds the integrations the dependencies reveal, in signal order. A package covered by
+ * an integration found earlier (see `IPackageSignal.covers`) no longer reveals a later one.
+ */
 const detect = <TName extends string>(
   signals: IPackageSignal<TName>[],
   dependencies: string[],
-): IDetectedIntegration<TName>[] =>
-  signals
-    .map((signal) => ({
-      detectedFrom: signal.packages.filter(
-        (pkg) => dependencies.indexOf(pkg) !== -1,
-      ),
-      name: signal.name,
-    }))
-    .filter((found) => found.detectedFrom.length > 0);
+): IDetectedIntegration<TName>[] => {
+  const covered: string[] = [];
+  const found: IDetectedIntegration<TName>[] = [];
+  for (const signal of signals) {
+    const detectedFrom = signal.packages.filter(
+      (pkg) => dependencies.indexOf(pkg) !== -1 && covered.indexOf(pkg) === -1,
+    );
+    if (detectedFrom.length > 0) {
+      found.push({ detectedFrom, name: signal.name });
+      covered.push(...(signal.covers ?? []));
+    }
+  }
+  return found;
+};
 
 const isErrorKitPackage = (name: string): boolean =>
   name.indexOf("@wthek/") === 0 || ERROR_KIT_PACKAGES.indexOf(name) !== -1;
@@ -81,6 +92,20 @@ const isErrorKitPackage = (name: string): boolean =>
  * Builds the next steps for an agent, starting with the recipe call.
  */
 const buildNextSteps = (
+  frameworks: IDetectedIntegration<SupportedFramework>[],
+  validator: SupportedValidator | undefined,
+  missingPackages: string[],
+  dependencies: string[],
+  warnings: IProjectWarning[],
+): string[] => [
+  ...warnings.map((warning) => warning.message),
+  ...buildRecipeSteps(frameworks, validator, missingPackages, dependencies),
+];
+
+/**
+ * The recipe steps: which recipe to get and what to install.
+ */
+const buildRecipeSteps = (
   frameworks: IDetectedIntegration<SupportedFramework>[],
   validator: SupportedValidator | undefined,
   missingPackages: string[],
@@ -135,6 +160,9 @@ export const detectProjectSetup = (
   const frameworks = detect(FRAMEWORK_SIGNALS, dependencies);
   const validators = detect(VALIDATOR_SIGNALS, dependencies);
   const installedPackages = dependencies.filter(isErrorKitPackage).sort();
+  const warnings = PACKAGE_WARNINGS.filter(
+    (warning) => dependencies.indexOf(warning.package) !== -1,
+  );
 
   const primary = frameworks[0]?.name;
   const validator = validators[0]?.name;
@@ -153,11 +181,13 @@ export const detectProjectSetup = (
       validator,
       missingPackages,
       dependencies,
+      warnings,
     ),
     summary: primary
       ? `Detected ${primary}${validator ? ` with ${validator}` : ""}. ${missingPackages.length} recipe package(s) missing.`
       : "No supported framework detected.",
     validators,
+    warnings,
   };
   if (primary) {
     result.recommendedRecipe = validator

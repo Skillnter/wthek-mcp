@@ -3,7 +3,7 @@
 > Model Context Protocol (MCP) server for @wthek and http-error-kit.
 
 ## Overview
-`@wthek/mcp` is a lightweight, local Model Context Protocol (MCP) server running over standard input/output (`stdio`). It equips AI coding agents (Claude Desktop, Cursor, Antigravity, Devin, Copilot) with deterministic diagnostic tools to audit error-handling patterns (including MCP code), look up, list and recommend RFC HTTP status codes, detect a project's framework from its package.json, check HTTP error responses (headers, RFC 9457 Problem Details, leaks, retry advice), and generate verified, copy-paste framework recipes for Express, Fastify, Hono, Koa, NestJS, Restify, Next.js, Cloudflare Workers, Elysia, Oak, GraphQL, tRPC, ConnectRPC, MCP servers and MCP clients. All tools are read-only, deterministic and offline; invalid input returns an explanatory error result listing valid options, with structured `_meta.error` metadata (category, code, status, retryable, recoveryHint) built by `@wthek/mcp-error-formatter`.
+`@wthek/mcp` is a lightweight, local Model Context Protocol (MCP) server running over standard input/output (`stdio`). It equips AI coding agents (Claude Desktop, Cursor, Antigravity, Devin, Copilot) with deterministic diagnostic tools to audit error-handling patterns (including MCP code), look up, list and recommend RFC HTTP status codes, detect a project's framework from its package.json, check HTTP error responses (headers, RFC 9457 Problem Details, leaks, retry advice), and generate verified, copy-paste framework recipes for Express, Fastify, Hono, Koa, NestJS, Restify, Next.js, Cloudflare Workers, Elysia, Oak, GraphQL (Apollo Server, GraphQL Yoga), tRPC, ConnectRPC, MCP servers and MCP clients. All tools are read-only, deterministic and offline; invalid input returns an explanatory error result listing valid options, with structured `_meta.error` metadata (category, code, status, retryable, recoveryHint) built by `@wthek/mcp-error-formatter`.
 
 ## Installation & Running
 
@@ -54,7 +54,7 @@ Looks up RFC standards, descriptions, error class names, and recommended headers
 ### 2. `get_framework_recipe`
 Provides verified setup recipes and package lists for web frameworks and validation libraries.
 - **Parameters**:
-  - `framework` (string: "express" | "fastify" | "hono" | "koa" | "nestjs" | "restify" | "nextjs" | "workers" | "elysia" | "oak" | "graphql" | "trpc" | "connect" | "mcp" | "mcp-client"; case-insensitive, aliases like "next", "cloudflare", "nest", "mcp-server", "mcp-gateway" accepted. "mcp" and "mcp-client" are protocol integrations, not web frameworks: "mcp" for errors in your own MCP server's tools (`toMcpToolResult`), "mcp-client" for an API calling an MCP server or agent (`fromMcpError`), used together with the recipe for that API's web framework)
+  - `framework` (string: "express" | "fastify" | "hono" | "koa" | "nestjs" | "restify" | "nextjs" | "workers" | "elysia" | "oak" | "graphql" | "graphql-yoga" | "trpc" | "connect" | "mcp" | "mcp-client"; case-insensitive, aliases like "next", "cloudflare", "nest", "apollo", "yoga", "mcp-server", "mcp-gateway" accepted. "graphql" is Apollo Server, "graphql-yoga" GraphQL Yoga. "mcp" and "mcp-client" are protocol integrations, not web frameworks: "mcp" for errors in your own MCP server's tools (`toMcpToolResult`), "mcp-client" for an API calling an MCP server or agent (`fromMcpError`), used together with the recipe for that API's web framework)
   - `validator` (optional string: "zod" | "typebox" | "valibot"; ignored by the MCP recipes, whose input the MCP SDK validates)
 - **Returns**: Required npm packages and full copy-paste TypeScript setup: the error handler, the unknown-route handler where the framework has one, a route that throws a kit error and, with a validator, a route whose invalid input becomes a 400 through the transformer. Every recipe is type-checked in strict TypeScript and run against a real server before release.
 - **Unsupported input**: error result listing valid options; nothing is substituted. Call `list_supported_integrations` first if unsure.
@@ -87,7 +87,7 @@ Recommends the error status for a situation described in plain words (keyword-ba
 ### 7. `detect_project_setup`
 Detects framework, validator and installed http-error-kit / @wthek packages from a package.json.
 - **Parameters**: `packageJson` (string: full text of package.json)
-- **Returns**: `{ frameworks, validators, installedPackages, recommendedRecipe?: { framework, validator? }, missingPackages, nextSteps, summary }`. Higher-level frameworks come first (NestJS before Express); the MCP SDK is suggested last.
+- **Returns**: `{ frameworks, validators, installedPackages, recommendedRecipe?: { framework, validator? }, missingPackages, nextSteps, summary, warnings: [{ framework, package, message }] }`. Higher-level frameworks come first (NestJS before Express); the MCP SDK is suggested last. `graphql-yoga` is detected before `graphql`. `warnings` lists dependencies the recipes do not support, with what to do instead (`@oakserver/oak`: move to `@oak/oak`); their messages also come first in `nextSteps`.
 - **Invalid input**: error result with a recovery hint when the text is not a JSON object.
 
 ### 8. `check_error_response`

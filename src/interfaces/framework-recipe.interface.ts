@@ -13,6 +13,7 @@ export type SupportedFramework =
   | "elysia"
   | "oak"
   | "graphql"
+  | "graphql-yoga"
   | "trpc"
   | "connect"
   | "mcp"

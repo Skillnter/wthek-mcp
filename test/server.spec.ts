@@ -159,7 +159,7 @@ describe("*** Testing createWthekMcpServer and tools ***", () => {
       call("list_supported_integrations", args);
     const result = await handler({});
 
-    expect(result.structuredContent.frameworks.length).toBe(15);
+    expect(result.structuredContent.frameworks.length).toBe(16);
 
     const validatorsOnly = await handler({ kind: "validators" });
     expect(validatorsOnly.structuredContent.frameworks).toEqual([]);

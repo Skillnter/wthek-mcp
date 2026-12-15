@@ -2,7 +2,7 @@
 
 **Local Model Context Protocol (MCP) server providing AI coding agents with error diagnostics, HTTP standards, and verified framework recipes.**
 
-A lightweight, production-grade MCP server built for AI coding agents ([Claude Desktop][claude-desktop], [Cursor][cursor], [Antigravity][antigravity], etc.). Empowers agents to audit source code for error anti-patterns, resolve exact RFC status codes and headers, and generate verified `@wthek` error-handling setups for Express, Fastify, Hono, Koa, NestJS, Restify, Next.js, Cloudflare Workers, Elysia (Bun), Oak (Deno), GraphQL, tRPC, and ConnectRPC.
+A lightweight, production-grade MCP server built for AI coding agents ([Claude Desktop][claude-desktop], [Cursor][cursor], [Antigravity][antigravity], etc.). Empowers agents to audit source code for error anti-patterns, resolve exact RFC status codes and headers, and generate verified `@wthek` error-handling setups for Express, Fastify, Hono, Koa, NestJS, Restify, Next.js, Cloudflare Workers, Elysia (Bun), Oak (Deno), GraphQL (Apollo Server, GraphQL Yoga), tRPC, and ConnectRPC.
 
 > 💡 **What the HEK?! AI agents hallucinating error-handling packages or writing manual `res.status(500).json()` calls?** `@wthek/mcp` runs locally alongside your AI editor over standard input/output (`stdio`), giving models deterministic tools to look up HTTP standards, generate copy-paste framework recipes, and audit source code before deploying to production.
 
@@ -46,7 +46,7 @@ A lightweight, production-grade MCP server built for AI coding agents ([Claude D
 - **RFC Standards & Header Lookup (`lookup_http_status`)** – Resolves exact RFC status code numbers, names, descriptions, standard headers (`WWW-Authenticate`, `Allow`, `Retry-After`), and import statements.
 - **Project Detection (`detect_project_setup`)** – Reads a project's `package.json` and returns the framework, validator, the exact recipe to request and the packages still missing.
 - **Integration Discovery (`list_supported_integrations`)** – Lists supported frameworks, validators, aliases and packages so agents never have to guess valid arguments.
-- **Hallucination-Free Recipes (`get_framework_recipe`)** – Supplies agents with verified, copy-paste error handling recipes for Express, Fastify, Hono, Koa, NestJS, Restify, Next.js, Cloudflare Workers, Elysia (Bun), Oak (Deno), GraphQL, tRPC, ConnectRPC, MCP servers and MCP clients paired with validation companion libraries (Zod, TypeBox, Valibot). Every framework and validator combination is type-checked in strict TypeScript and run against a real server before release.
+- **Hallucination-Free Recipes (`get_framework_recipe`)** – Supplies agents with verified, copy-paste error handling recipes for Express, Fastify, Hono, Koa, NestJS, Restify, Next.js, Cloudflare Workers, Elysia (Bun), Oak (Deno), GraphQL (Apollo Server, GraphQL Yoga), tRPC, ConnectRPC, MCP servers and MCP clients paired with validation companion libraries (Zod, TypeBox, Valibot). Every framework and validator combination is type-checked in strict TypeScript and run against a real server before release.
 - **Zero Configuration via npx** – Ready to run out of the box via `npx @wthek/mcp` in any MCP-compliant editor.
 - **Standard Protocol Compliance** – Built on `@modelcontextprotocol/sdk` (1.21 or later) utilizing standard input/output (`stdio`) transport.
 - **Standalone Programmatic Tools** – Tools can be consumed as an MCP server or imported directly as pure utility functions in custom Node.js agent pipelines.
@@ -199,7 +199,7 @@ Retrieves a verified, production-ready `@wthek` error handling recipe for a spec
 
 **Input Arguments:**
 
-- `framework` (`string`, required): `"express"`, `"fastify"`, `"hono"`, `"koa"`, `"nestjs"`, `"restify"`, `"nextjs"`, `"workers"`, `"elysia"`, `"oak"`, `"graphql"`, `"trpc"`, `"connect"`, `"mcp"` or `"mcp-client"`. Case-insensitive; aliases such as `"next"`, `"nest"`, `"cloudflare"`, `"bun"`, `"deno"`, `"apollo"`, `"grpc"`, `"mcp-server"` and `"mcp-gateway"` are accepted.
+- `framework` (`string`, required): `"express"`, `"fastify"`, `"hono"`, `"koa"`, `"nestjs"`, `"restify"`, `"nextjs"`, `"workers"`, `"elysia"`, `"oak"`, `"graphql"` (Apollo Server), `"graphql-yoga"`, `"trpc"`, `"connect"`, `"mcp"` or `"mcp-client"`. Case-insensitive; aliases such as `"next"`, `"nest"`, `"cloudflare"`, `"bun"`, `"deno"`, `"apollo"`, `"yoga"`, `"grpc"`, `"mcp-server"` and `"mcp-gateway"` are accepted.
   - **Protocol integrations:** `"mcp"` and `"mcp-client"` are not web frameworks; they cover MCP traffic.
     - `"mcp"`: errors thrown inside your own MCP server's tools become MCP tool results with `toMcpToolResult`.
     - `"mcp-client"`: an API that calls an MCP server or agent turns failed calls into HTTP errors with `fromMcpError` (user-fixable errors keep their status; upstream failures become 502, 503 or 504). Use it together with the recipe for that API's web framework, whose middleware sends the HTTP response; the recipe's steps say so.
@@ -432,7 +432,7 @@ Recommends the HTTP error status for a situation described in plain words. Retur
 
 ### 7. `detect_project_setup`
 
-Detects a project's framework, validation library and installed `http-error-kit` / `@wthek` packages from its `package.json`, then says which recipe to request and what to install. When several frameworks are present, higher-level ones come first (e.g. NestJS before Express), and the MCP SDK is suggested last because it often sits next to a web framework.
+Detects a project's framework, validation library and installed `http-error-kit` / `@wthek` packages from its `package.json`, then says which recipe to request and what to install. When several frameworks are present, higher-level ones come first (e.g. NestJS before Express), and the MCP SDK is suggested last because it often sits next to a web framework. Dependencies the recipes do not support are listed in `warnings` and come first in `nextSteps`: `@oakserver/oak` is detected as Oak, but the recipe and `@wthek/oak-middleware` need Oak 17 from JSR (`@oak/oak`).
 
 **Input Arguments:**
 
@@ -455,7 +455,8 @@ Detects a project's framework, validation library and installed `http-error-kit`
     "Call get_framework_recipe with framework \"express\" and validator \"zod\".",
     "Install the missing packages: npm install @wthek/express-middleware @wthek/zod-express-interceptor http-error-kit"
   ],
-  "summary": "Detected express with zod. 3 recipe package(s) missing."
+  "summary": "Detected express with zod. 3 recipe package(s) missing.",
+  "warnings": []
 }
 ```
 

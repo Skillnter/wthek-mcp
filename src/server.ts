@@ -215,7 +215,7 @@ export const createWthekMcpServer = (): McpServer => {
       },
       description: [
         "Detect which web framework, validation library and http-error-kit or @wthek packages a project uses, from the text of its package.json.",
-        "Returns JSON with: frameworks and validators found (with the dependencies that revealed them), installedPackages, recommendedRecipe (the framework and validator to pass to get_framework_recipe), missingPackages (what the recipe needs that is not installed), nextSteps and a summary.",
+        "Returns JSON with: frameworks and validators found (with the dependencies that revealed them), installedPackages, recommendedRecipe (the framework and validator to pass to get_framework_recipe), missingPackages (what the recipe needs that is not installed), warnings (dependencies the recipes do not support, such as @oakserver/oak, with what to do instead), nextSteps and a summary.",
         "Call this first when adding or fixing error handling in an existing project, instead of guessing the framework. Pass the file contents unchanged. When several frameworks are found, higher-level ones come first (e.g. NestJS before Express). Invalid JSON returns an error result. The text is read in memory only; nothing is executed, stored or sent anywhere.",
       ].join("\n\n"),
       inputSchema: {
@@ -262,6 +262,17 @@ export const createWthekMcpServer = (): McpServer => {
             }),
           )
           .describe("Validation libraries found"),
+        warnings: z
+          .array(
+            z.object({
+              framework: z.enum(SUPPORTED_FRAMEWORKS),
+              message: z.string(),
+              package: z.string(),
+            }),
+          )
+          .describe(
+            "Dependencies the recipes do not support, with what to do instead",
+          ),
       },
       title: "Detect project setup",
     },
@@ -296,7 +307,7 @@ export const createWthekMcpServer = (): McpServer => {
           .string()
           .max(INPUT_LIMITS.framework)
           .describe(
-            `Web framework or protocol: ${SUPPORTED_FRAMEWORKS.join(", ")}. Protocol integrations: mcp for errors in your own MCP server's tools, and mcp-client for an API that calls an MCP server or agent (use mcp-client together with the recipe for that API's web framework). Aliases such as next, nest, cloudflare, bun, deno, apollo, grpc and mcp-server are accepted.`,
+            `Web framework or protocol: ${SUPPORTED_FRAMEWORKS.join(", ")}. Protocol integrations: mcp for errors in your own MCP server's tools, and mcp-client for an API that calls an MCP server or agent (use mcp-client together with the recipe for that API's web framework). graphql is Apollo Server; use graphql-yoga for GraphQL Yoga. Aliases such as next, nest, cloudflare, bun, deno, apollo, yoga, grpc and mcp-server are accepted.`,
           ),
         validator: z
           .string()

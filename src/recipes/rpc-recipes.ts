@@ -8,12 +8,53 @@ import {
 } from "./recipe-parts";
 
 /**
+ * Type definitions and resolvers shared by the Apollo Server and GraphQL Yoga recipes:
+ * a query that throws a kit error and, with a validator, a mutation that validates its input.
+ */
+const graphqlSchema = (parts?: IValidatorParts): string[] => [
+  "const typeDefs = `#graphql",
+  "  type User {",
+  "    name: String!",
+  "    age: Int!",
+  "  }",
+  "  type Query {",
+  "    user(id: ID!): User",
+  "  }",
+  ...(parts
+    ? [
+        "  type Mutation {",
+        "    createUser(name: String!, age: Int!): User!",
+        "  }",
+      ]
+    : []),
+  "`;",
+  "",
+  "const resolvers = {",
+  "  Query: {",
+  "    user: (_: unknown, { id }: { id: string }) => {",
+  "      throw new NotFoundError(`User ${id} not found`);",
+  "    },",
+  "  },",
+  ...(parts
+    ? [
+        "  Mutation: {",
+        "    createUser: (_: unknown, args: unknown) => parseCreateUser(args),",
+        "  },",
+      ]
+    : []),
+  "};",
+];
+
+const GRAPHQL_RESOLVER_STEP =
+  "Throw named error classes (e.g. NotFoundError, BadRequestError) inside resolvers.";
+
+/**
  * Recipes for GraphQL, tRPC, Connect RPC and MCP.
  */
 export const RPC_RECIPES: Record<
   Extract<
     SupportedFramework,
-    "graphql" | "trpc" | "connect" | "mcp" | "mcp-client"
+    "graphql" | "graphql-yoga" | "trpc" | "connect" | "mcp" | "mcp-client"
   >,
   (parts?: IValidatorParts, validator?: SupportedValidator) => IRecipe
 > = {
@@ -28,37 +69,7 @@ export const RPC_RECIPES: Record<
         'import { NotFoundError } from "http-error-kit";',
       ],
       [
-        "const typeDefs = `#graphql",
-        "  type User {",
-        "    name: String!",
-        "    age: Int!",
-        "  }",
-        "  type Query {",
-        "    user(id: ID!): User",
-        "  }",
-        ...(parts
-          ? [
-              "  type Mutation {",
-              "    createUser(name: String!, age: Int!): User!",
-              "  }",
-            ]
-          : []),
-        "`;",
-        "",
-        "const resolvers = {",
-        "  Query: {",
-        "    user: (_: unknown, { id }: { id: string }) => {",
-        "      throw new NotFoundError(`User ${id} not found`);",
-        "    },",
-        "  },",
-        ...(parts
-          ? [
-              "  Mutation: {",
-              "    createUser: (_: unknown, args: unknown) => parseCreateUser(args),",
-              "  },",
-            ]
-          : []),
-        "};",
+        ...graphqlSchema(parts),
         "",
         "const server = new ApolloServer({",
         "  typeDefs,",
@@ -74,8 +85,41 @@ export const RPC_RECIPES: Record<
     ),
     packages: withValidator(["@wthek/graphql-error-formatter"], parts),
     steps: [
-      "For GraphQL Yoga, pass maskedErrors: { maskError: createYogaMaskError({ log: true }) } to createYoga instead of formatError.",
-      "Throw named error classes (e.g. NotFoundError, BadRequestError) inside resolvers. Apollo Server 5 needs Node.js 20 or later, Apollo Server 6 Node.js 22.18 or later with graphql 17, GraphQL Yoga 6 Node.js 22.15 or later.",
+      "For GraphQL Yoga, use the graphql-yoga recipe instead.",
+      `${GRAPHQL_RESOLVER_STEP} Apollo Server 5 needs Node.js 20 or later, Apollo Server 6 Node.js 22.18 or later with graphql 17.`,
+    ],
+    usesValidator: true,
+  }),
+
+  "graphql-yoga": (parts) => ({
+    description:
+      "@wthek 2.x error handling for GraphQL Yoga: kit errors reach the client with their GraphQL code, status and message, other errors are masked",
+    lines: compose(
+      [
+        'import { createServer } from "node:http";',
+        'import { createSchema, createYoga } from "graphql-yoga";',
+      ],
+      [
+        'import { createYogaMaskError } from "@wthek/graphql-error-formatter";',
+        'import { NotFoundError } from "http-error-kit";',
+      ],
+      [
+        ...graphqlSchema(parts),
+        "",
+        "const yoga = createYoga({",
+        "  schema: createSchema({ typeDefs, resolvers }),",
+        "  // Kit errors keep their code and message; other errors are masked",
+        "  maskedErrors: { maskError: createYogaMaskError({ log: true }) },",
+        "});",
+        "",
+        "createServer(yoga).listen(4000);",
+      ],
+      parts,
+    ),
+    packages: withValidator(["@wthek/graphql-error-formatter"], parts),
+    steps: [
+      `${GRAPHQL_RESOLVER_STEP} GraphQL Yoga 6 needs Node.js 22.15 or later.`,
+      "Optional: createYogaMaskError({ http: true }) lets a kit error thrown while building the context set the HTTP status and headers (e.g. 401 with WWW-Authenticate). Leave it off for field errors.",
     ],
     usesValidator: true,
   }),
