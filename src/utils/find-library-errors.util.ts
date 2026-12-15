@@ -6,8 +6,16 @@ import {
   ERROR_LIBRARY_ALIASES,
   ERROR_LIBRARY_PATTERNS,
 } from "../constants/error-libraries.constant";
-import { STATUS_CLASS_MAP } from "../constants/status-class-map.constant";
-import type { IAuditReplacement, IErrorLibraryPattern } from "../interfaces";
+import {
+  DEPRECATED_CLASS_NAMES,
+  STATUS_CLASS_MAP,
+} from "../constants/status-class-map.constant";
+import type {
+  IAuditReplacement,
+  IErrorLibraryPattern,
+  IScannedCode,
+} from "../interfaces";
+import { scanCode } from "./scan-code.util";
 
 /** "NotFoundError", "NotFoundException", "notFound" -> "notfound". */
 const normalizeName = (name: string): string =>
@@ -20,13 +28,15 @@ const CLASS_BY_NAME: Record<string, string> = Object.keys(
   index[normalizeName(className)] = className;
   return index;
 }, {});
+// 1.x kit names, which other libraries share (e.g. NestJS's
+// UnprocessableEntityException), map to the 2.x class.
+for (const [oldName, newName] of Object.entries(DEPRECATED_CLASS_NAMES)) {
+  CLASS_BY_NAME[normalizeName(oldName)] = newName;
+}
 
 const classForStatusName = (statusName: string): string | undefined => {
-  try {
-    return STATUS_CLASS_MAP[getStatusCode(statusName)];
-  } catch {
-    return undefined;
-  }
+  const code = getStatusCode(statusName);
+  return code === undefined ? undefined : STATUS_CLASS_MAP[code];
 };
 
 const classForName = (name: string): string | undefined => {
@@ -51,16 +61,24 @@ const resolveClass = (
   return classForStatusName(match[2]);
 };
 
-const findInLine = (text: string, line: number): IAuditReplacement[] => {
-  const replacements: IAuditReplacement[] = [];
+/**
+ * Matches one line of masked code (so comments and strings never match) and
+ * reports the original text of each match.
+ */
+const findInLine = (
+  masked: string,
+  raw: string,
+  line: number,
+  replacements: IAuditReplacement[],
+): void => {
   for (const { capture, note, pattern } of ERROR_LIBRARY_PATTERNS) {
     pattern.lastIndex = 0;
-    let match = pattern.exec(text);
+    let match = pattern.exec(masked);
     while (match) {
       const className = resolveClass(capture, match);
       if (className) {
         const replacement: IAuditReplacement = {
-          from: match[0],
+          from: raw.slice(match.index, match.index + match[0].length),
           line,
           to: `new ${className}(`,
         };
@@ -69,8 +87,22 @@ const findInLine = (text: string, line: number): IAuditReplacement[] => {
         }
         replacements.push(replacement);
       }
-      match = pattern.exec(text);
+      match = pattern.exec(masked);
     }
+  }
+};
+
+/**
+ * `findLibraryErrorReplacements` for code already prepared by `scanCode`.
+ */
+export const findLibraryErrorReplacementsIn = (
+  source: IScannedCode,
+): IAuditReplacement[] => {
+  const rawLines = source.code.split("\n");
+  const maskedLines = source.masked.split("\n");
+  const replacements: IAuditReplacement[] = [];
+  for (let index = 0; index < maskedLines.length; index++) {
+    findInLine(maskedLines[index], rawLines[index], index + 1, replacements);
   }
   return replacements;
 };
@@ -90,9 +122,4 @@ const findInLine = (text: string, line: number): IAuditReplacement[] => {
  */
 export const findLibraryErrorReplacements = (
   code: string,
-): IAuditReplacement[] =>
-  code
-    .split(/\r?\n/)
-    .reduce<
-      IAuditReplacement[]
-    >((all, text, index) => all.concat(findInLine(text, index + 1)), []);
+): IAuditReplacement[] => findLibraryErrorReplacementsIn(scanCode(code));

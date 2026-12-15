@@ -8,13 +8,17 @@ export {
   SUPPORTED_VALIDATORS,
   VALIDATOR_ALIASES,
 } from "./integrations.constant";
-export { STATUS_CLASS_MAP } from "./status-class-map.constant";
+export {
+  DEPRECATED_CLASS_NAMES,
+  STATUS_CLASS_MAP,
+} from "./status-class-map.constant";
 export { STATUS_HEADERS_MAP } from "./status-headers-map.constant";
 export { READ_ONLY_TOOL_ANNOTATIONS } from "./tool-annotations.constant";
 export { RECOVERY_HINTS } from "./recovery-hints.constant";
 export {
   ERROR_KIT_PACKAGES,
   FRAMEWORK_SIGNALS,
+  PACKAGE_WARNINGS,
   VALIDATOR_SIGNALS,
 } from "./project-detection.constant";
 export { STATUS_SCENARIOS } from "./status-scenarios.constant";
@@ -31,3 +35,4 @@ export {
   RETRYABLE_STATUSES,
   STACK_TRACE_PATTERN,
 } from "./response-checks.constant";
+export { INPUT_LIMITS } from "./input-limits.constant";

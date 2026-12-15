@@ -2,13 +2,16 @@
 export {
   AUDIT_RULES,
   COMPANION_TRANSFORMERS,
+  DEPRECATED_CLASS_NAMES,
   ERROR_KIT_PACKAGES,
   ERROR_LIBRARY_ALIASES,
   ERROR_LIBRARY_PATTERNS,
   FRAMEWORK_ALIASES,
   FRAMEWORK_PACKAGES,
   FRAMEWORK_SIGNALS,
+  INPUT_LIMITS,
   INTEGRATION_KINDS,
+  PACKAGE_WARNINGS,
   STATUS_CLASS_FILTERS,
   STATUS_CLASS_MAP,
   STATUS_HEADERS_MAP,
@@ -36,10 +39,12 @@ export type {
   IListHttpStatusesOptions,
   IPackageSignal,
   IProjectSetupResult,
+  IProjectWarning,
   IRecommendedRecipe,
   IResponseCheckInput,
   IResponseCheckResult,
   IResponseFinding,
+  IScannedCode,
   IStatusAlternative,
   IStatusRecommendation,
   IStatusRecommendationResult,
@@ -71,4 +76,4 @@ export {
 export { createWthekMcpServer } from "./server";
 
 /* Utilities */
-export { findLibraryErrorReplacements } from "./utils";
+export { findLibraryErrorReplacements, scanCode } from "./utils";

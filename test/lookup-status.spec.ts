@@ -1,6 +1,8 @@
 import {
+  DEPRECATED_CLASS_NAMES,
   describeUnknownStatusQuery,
   lookupHttpStatus,
+  STATUS_CLASS_MAP,
 } from "../src";
 
 describe("*** Testing lookupHttpStatus ***", () => {
@@ -67,6 +69,26 @@ describe("*** Testing lookupHttpStatus ***", () => {
     expect(lookupHttpStatus("InternalServerError").name).toBe(
       "INTERNAL_SERVER_ERROR",
     );
+  });
+
+  it("should answer with the 2.x class name, also for 1.x names", () => {
+    expect(lookupHttpStatus("413").className).toBe("ContentTooLargeError");
+    expect(lookupHttpStatus("ContentTooLargeError").code).toBe(413);
+    for (const [oldName, newName] of Object.entries(DEPRECATED_CLASS_NAMES)) {
+      const result = lookupHttpStatus(oldName);
+      expect(result.className).toBe(newName);
+      expect(STATUS_CLASS_MAP[result.code]).toBe(newName);
+    }
+  });
+
+  it("should accept names other libraries use for a status", () => {
+    expect(lookupHttpStatus("payload too large").className).toBe(
+      "ContentTooLargeError",
+    );
+    expect(lookupHttpStatus("PAYLOAD_TOO_LARGE").code).toBe(413);
+    expect(lookupHttpStatus("PayloadTooLargeException").code).toBe(413);
+    expect(lookupHttpStatus("request-entity-too-large").code).toBe(413);
+    expect(() => lookupHttpStatus("constructor")).toThrow();
   });
 
   it("should accept surrounding whitespace on numeric codes", () => {

@@ -27,8 +27,9 @@ const CODES_BY_CLASS: Record<StatusClassFilter, () => number[]> = {
 const toSummary = (code: number): IHttpStatusSummary => {
   const summary: IHttpStatusSummary = {
     code,
-    description: getStatusDescription(code),
-    name: getStatusName(code),
+    // codes come from the library's own lists, so both always exist
+    description: String(getStatusDescription(code)),
+    name: String(getStatusName(code)),
   };
   const className = STATUS_CLASS_MAP[code];
   if (className) {

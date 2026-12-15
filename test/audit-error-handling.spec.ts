@@ -7,9 +7,15 @@ import {
   auditErrorHandling,
 } from "../src";
 
+/** Rule ids found in a snippet, with their lines. */
+const findings = (code: string): Record<string, number[]> =>
+  Object.fromEntries(
+    auditErrorHandling(code).issues.map((issue) => [issue.rule, issue.lines]),
+  );
+
 describe("*** Testing auditErrorHandling ***", () => {
   it("should verify exported constants and all root exports", () => {
-    expect(AUDIT_RULES).toHaveLength(11);
+    expect(AUDIT_RULES).toHaveLength(14);
     expect(STATUS_CLASS_MAP[404]).toBe("NotFoundError");
     expect(STATUS_HEADERS_MAP[401]).toContain("WWW-Authenticate");
     expect(COMPANION_TRANSFORMERS.zod).toBe("@wthek/zod-transformer");
@@ -234,20 +240,18 @@ describe("*** Testing auditErrorHandling ***", () => {
     expect(byRule["no-generic-error-throw"]).toEqual([4]);
   });
 
-  it("should leave lines empty for findings without a line pattern", () => {
+  it("should run custom rules added to AUDIT_RULES", () => {
     const original = AUDIT_RULES.slice();
     AUDIT_RULES.push({
       description: "test rule",
-      isMatch: () => true,
+      findLines: (source) => (source.masked.includes("x") ? [1] : []),
       rule: "test-rule",
       severity: "low",
       suggestion: "none",
     });
     try {
-      const issue = auditErrorHandling("x").issues.find(
-        (i) => i.rule === "test-rule",
-      );
-      expect(issue?.lines).toEqual([]);
+      expect(findings("x")["test-rule"]).toEqual([1]);
+      expect(findings("y")["test-rule"]).toBeUndefined();
     } finally {
       AUDIT_RULES.splice(0, AUDIT_RULES.length, ...original);
     }

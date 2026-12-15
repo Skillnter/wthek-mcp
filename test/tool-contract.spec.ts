@@ -7,7 +7,7 @@ import { join } from "path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
-import { createWthekMcpServer } from "../src";
+import { createWthekMcpServer, INPUT_LIMITS } from "../src";
 
 interface IToolManifest {
   removed: { deprecatedIn: string; name: string; removedIn: string }[];
@@ -176,6 +176,59 @@ describe("*** MCP tool contract ***", () => {
         JSON.parse((result.content as { text: string }[])[0].text),
       ).toEqual(result.structuredContent);
     }
+  });
+
+  it("should limit the length of every string input", () => {
+    for (const tool of tools) {
+      const properties = (tool.inputSchema.properties ?? {}) as Record<
+        string,
+        {
+          additionalProperties?: { maxLength?: number };
+          enum?: string[];
+          maxLength?: number;
+          propertyNames?: { maxLength?: number };
+          type?: string;
+        }
+      >;
+      for (const [name, schema] of Object.entries(properties)) {
+        const label = `${tool.name}.${name}`;
+        // Enums are limited by their values.
+        if (schema.type === "string" && !schema.enum) {
+          expect({ label, limited: schema.maxLength! > 0 }).toEqual({
+            label,
+            limited: true,
+          });
+        }
+        if (schema.type === "object") {
+          expect(schema.additionalProperties?.maxLength).toBe(
+            INPUT_LIMITS.headerValue,
+          );
+        }
+      }
+    }
+  });
+
+  it("should reject input over the limit with an error result", async () => {
+    const tooLong = await client.callTool({
+      arguments: { code: "x".repeat(INPUT_LIMITS.code + 1) },
+      name: "audit_error_handling",
+    });
+    expect(tooLong.isError).toBe(true);
+
+    const atLimit = await client.callTool({
+      arguments: { code: "x".repeat(INPUT_LIMITS.code) },
+      name: "audit_error_handling",
+    });
+    expect(atLimit.isError).toBeFalsy();
+
+    const longHeader = await client.callTool({
+      arguments: {
+        headers: { "X-Long": "v".repeat(INPUT_LIMITS.headerValue + 1) },
+        status: 404,
+      },
+      name: "check_error_response",
+    });
+    expect(longHeader.isError).toBe(true);
   });
 
   it("should reject missing required arguments with an error result", async () => {

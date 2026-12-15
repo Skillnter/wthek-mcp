@@ -55,10 +55,11 @@ const toRecommendation = ({
 }: IScoredScenario): IStatusRecommendation => {
   const recommendation: IStatusRecommendation = {
     code: scenario.code,
-    description: getStatusDescription(scenario.code),
+    // scenario codes are all registered, so both always exist
+    description: String(getStatusDescription(scenario.code)),
     insteadOf: scenario.insteadOf,
     matchedTerms,
-    name: getStatusName(scenario.code),
+    name: String(getStatusName(scenario.code)),
     reason: scenario.reason,
     recommendedHeaders: STATUS_HEADERS_MAP[scenario.code] ?? [],
   };

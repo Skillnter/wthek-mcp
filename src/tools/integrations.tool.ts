@@ -10,6 +10,7 @@ import type {
   SupportedFramework,
   SupportedValidator,
 } from "../interfaces";
+import { ownValue } from "../utils";
 
 /**
  * Resolves a framework name or alias to a supported framework.
@@ -28,7 +29,7 @@ import type {
 export const resolveFramework = (
   input: string,
 ): SupportedFramework | undefined => {
-  return FRAMEWORK_ALIASES[input.trim().toLowerCase()];
+  return ownValue(FRAMEWORK_ALIASES, input.trim().toLowerCase());
 };
 
 /**
@@ -48,7 +49,7 @@ export const resolveFramework = (
 export const resolveValidator = (
   input: string,
 ): SupportedValidator | undefined => {
-  return VALIDATOR_ALIASES[input.trim().toLowerCase()];
+  return ownValue(VALIDATOR_ALIASES, input.trim().toLowerCase());
 };
 
 /**

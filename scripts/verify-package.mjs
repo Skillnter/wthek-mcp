@@ -68,9 +68,13 @@ const listEntryPoints = () => {
 const readPackOutput = (output) => {
   const parsed = JSON.parse(output);
   const entries = Array.isArray(parsed) ? parsed : Object.values(parsed ?? {});
-  const packed = entries.find((entry) => entry && entry.filename && Array.isArray(entry.files));
+  const packed = entries.find(
+    (entry) => entry && entry.filename && Array.isArray(entry.files),
+  );
   if (!packed) {
-    throw new Error(`Unexpected npm pack --json output: ${output.slice(0, 300)}`);
+    throw new Error(
+      `Unexpected npm pack --json output: ${output.slice(0, 300)}`,
+    );
   }
   return packed;
 };

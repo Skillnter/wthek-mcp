@@ -1,5 +1,6 @@
 import type {
   IPackageSignal,
+  IProjectWarning,
   SupportedFramework,
   SupportedValidator,
 } from "../interfaces";
@@ -26,13 +27,13 @@ export const FRAMEWORK_SIGNALS: IPackageSignal<SupportedFramework>[] = [
     name: "connect",
     packages: ["@connectrpc/connect", "@connectrpc/connect-node"],
   },
+  { covers: ["graphql"], name: "graphql-yoga", packages: ["graphql-yoga"] },
   {
     name: "graphql",
     packages: [
       "@apollo/server",
       "apollo-server",
       "apollo-server-express",
-      "graphql-yoga",
       "graphql",
     ],
   },
@@ -45,6 +46,21 @@ export const FRAMEWORK_SIGNALS: IPackageSignal<SupportedFramework>[] = [
   { name: "oak", packages: ["@oak/oak", "@oakserver/oak"] },
   { name: "workers", packages: ["wrangler", "@cloudflare/workers-types"] },
   { name: "mcp", packages: ["@modelcontextprotocol/sdk"] },
+];
+
+/**
+ * Dependencies that are detected as a framework the recipes do not support in that form,
+ * with what to do instead. `detect_project_setup` reports them as warnings and puts the
+ * message first in its next steps.
+ * @constant
+ */
+export const PACKAGE_WARNINGS: IProjectWarning[] = [
+  {
+    framework: "oak",
+    message:
+      '@oakserver/oak found: @wthek/oak-middleware and the oak recipe support Oak 17 from JSR (@oak/oak), not the @oakserver/oak package. Move to @oak/oak first (Deno: deno add jsr:@oak/oak; Node.js: npx jsr add @oak/oak, with allow-remote=root in .npmrc on npm 12 or later) and change the imports from "@oakserver/oak" to "@oak/oak", then set up the oak recipe.',
+    package: "@oakserver/oak",
+  },
 ];
 
 /**

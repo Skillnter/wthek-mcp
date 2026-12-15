@@ -8,8 +8,24 @@ import type {
  * @interface
  */
 export interface IPackageSignal<TName extends string> {
+  /**
+   * Packages this integration accounts for: once it is found, they no longer reveal a
+   * later one (graphql-yoga brings graphql, which alone would mean the graphql recipe).
+   */
+  covers?: string[];
   name: TName;
   packages: string[];
+}
+
+/**
+ * A dependency the recipes do not support, found next to a supported framework.
+ * @interface
+ */
+export interface IProjectWarning {
+  /** The framework whose recipe does not work with it. */
+  framework: SupportedFramework;
+  message: string;
+  package: string;
 }
 
 /**
@@ -43,4 +59,6 @@ export interface IProjectSetupResult {
   recommendedRecipe?: IRecommendedRecipe;
   summary: string;
   validators: IDetectedIntegration<SupportedValidator>[];
+  /** Dependencies the recipes do not support, with what to do instead. */
+  warnings: IProjectWarning[];
 }

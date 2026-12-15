@@ -4,12 +4,12 @@ export type {
   IAuditReplacement,
   IAuditResult,
   IAuditRuleDefinition,
+  IScannedCode,
   IErrorLibraryPattern,
 } from "./audit-error-handling.interface";
 export type {
   IFrameworkRecipeResult,
   IntegrationKind,
-  IRecipeTemplate,
   ISupportedFramework,
   ISupportedIntegrations,
   ISupportedValidator,
@@ -21,6 +21,7 @@ export type {
   IDetectedIntegration,
   IPackageSignal,
   IProjectSetupResult,
+  IProjectWarning,
   IRecommendedRecipe,
 } from "./project-setup.interface";
 export type {

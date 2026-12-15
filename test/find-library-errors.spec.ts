@@ -24,7 +24,7 @@ describe("*** Testing findLibraryErrorReplacements ***", () => {
       "1: createError(404,  -> new NotFoundError(",
       "2: createHttpError(500 -> new InternalServerError(",
       "3: new createError.BadRequest( -> new BadRequestError(",
-      "4: httpErrors.URITooLong( -> new RequestUriTooLongError(",
+      "4: httpErrors.URITooLong( -> new UriTooLongError(",
     ]);
   });
 
@@ -35,9 +35,17 @@ describe("*** Testing findLibraryErrorReplacements ***", () => {
       ),
     ).toEqual([
       "1: Boom.notFound( -> new NotFoundError(",
-      "1: boom.badData( -> new UnprocessableEntityError(",
+      "1: boom.badData( -> new UnprocessableContentError(",
       "1: Boom.badImplementation( -> new InternalServerError(",
     ]);
+  });
+
+  it("should map names shared with the kit's 1.x classes to the 2.x class", () => {
+    const result = findLibraryErrorReplacements(
+      "throw new UnprocessableEntityException();",
+    );
+
+    expect(result.map((r) => r.to)).toEqual(["new UnprocessableContentError("]);
   });
 
   it("should map NestJS exceptions and HttpException with a note", () => {
@@ -52,7 +60,7 @@ describe("*** Testing findLibraryErrorReplacements ***", () => {
 
     expect(result.map((r) => r.to)).toEqual([
       "new ForbiddenError(",
-      "new RequestTooLongError(",
+      "new ContentTooLargeError(",
       "new ConflictError(",
       "new TooManyRequestsError(",
     ]);

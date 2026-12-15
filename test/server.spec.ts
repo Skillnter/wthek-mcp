@@ -1,33 +1,59 @@
 import { readFileSync } from "fs";
 import { join } from "path";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { createWthekMcpServer } from "../src";
 import { startServer } from "../src/bin";
 import { VERSION } from "../src/version";
 
-describe("*** Testing createWthekMcpServer and tools ***", () => {
-  it("should create and return an McpServer instance with registered tools", () => {
-    const server = createWthekMcpServer();
-    expect(server).toBeDefined();
-    expect(typeof server.connect).toBe("function");
+// Tools are called through a real client, as an MCP host calls them, so the
+// tests don't depend on the SDK's internals and run on every SDK version.
+const connectClient = async (): Promise<Client> => {
+  const client = new Client({ name: "test-host", version: "1.0.0" });
+  const [serverSide, clientSide] = InMemoryTransport.createLinkedPair();
+  await Promise.all([
+    createWthekMcpServer().connect(serverSide),
+    client.connect(clientSide),
+  ]);
+  return client;
+};
 
-    const tools = (server as any)._registeredTools;
-    expect(tools).toHaveProperty("lookup_http_status");
-    expect(tools).toHaveProperty("get_framework_recipe");
-    expect(tools).toHaveProperty("audit_error_handling");
-    expect(tools).toHaveProperty("list_supported_integrations");
-    expect(tools).toHaveProperty("list_http_statuses");
-    expect(tools).toHaveProperty("recommend_http_status");
-    expect(tools).toHaveProperty("detect_project_setup");
-    expect(tools).toHaveProperty("check_error_response");
-    expect(Object.keys(tools)).toHaveLength(8);
+describe("*** Testing createWthekMcpServer and tools ***", () => {
+  let client: Client;
+  const call = (name: string, args: Record<string, unknown>): Promise<any> =>
+    client.callTool({ name, arguments: args });
+
+  beforeAll(async () => {
+    client = await connectClient();
   });
 
-  it("should mark every tool as read-only, idempotent and offline with a title and output schema", () => {
-    const tools = (createWthekMcpServer() as any)._registeredTools;
+  afterAll(async () => {
+    await client.close();
+  });
 
-    for (const name of Object.keys(tools)) {
-      expect(tools[name].annotations).toEqual(
+  it("should create an McpServer that lists every tool", async () => {
+    const server = createWthekMcpServer();
+    expect(server).toBeInstanceOf(McpServer);
+
+    const { tools } = await client.listTools();
+    expect(tools.map((tool) => tool.name).sort()).toEqual([
+      "audit_error_handling",
+      "check_error_response",
+      "detect_project_setup",
+      "get_framework_recipe",
+      "list_http_statuses",
+      "list_supported_integrations",
+      "lookup_http_status",
+      "recommend_http_status",
+    ]);
+  });
+
+  it("should mark every tool as read-only, idempotent and offline with a title and output schema", async () => {
+    const { tools } = await client.listTools();
+
+    for (const tool of tools) {
+      expect(tool.annotations).toEqual(
         expect.objectContaining({
           destructiveHint: false,
           idempotentHint: true,
@@ -35,9 +61,9 @@ describe("*** Testing createWthekMcpServer and tools ***", () => {
           readOnlyHint: true,
         }),
       );
-      expect(tools[name].title).toBeTruthy();
-      expect(tools[name].outputSchema).toBeDefined();
-      expect(tools[name].description).toMatch(/Read-only|in memory only/);
+      expect(tool.title).toBeTruthy();
+      expect(tool.outputSchema).toBeDefined();
+      expect(tool.description).toMatch(/Read-only|in memory only/);
     }
   });
 
@@ -45,8 +71,10 @@ describe("*** Testing createWthekMcpServer and tools ***", () => {
     const { version } = JSON.parse(
       readFileSync(join(__dirname, "..", "package.json"), "utf8"),
     );
-    const server = createWthekMcpServer() as any;
-    expect(server.server._serverInfo.version).toBe(version);
+    expect(client.getServerVersion()).toEqual({
+      name: "wthek-mcp",
+      version,
+    });
   });
 
   it("should keep the generated version constant in sync with package.json", () => {
@@ -58,9 +86,8 @@ describe("*** Testing createWthekMcpServer and tools ***", () => {
   });
 
   it("should return structured content matching the text result", async () => {
-    const handler = (createWthekMcpServer() as any)._registeredTools[
-      "lookup_http_status"
-    ].handler;
+    const handler = (args: Record<string, unknown>) =>
+      call("lookup_http_status", args);
     const result = await handler({ query: "NotFoundError" });
 
     expect(result.isError).toBeUndefined();
@@ -71,10 +98,8 @@ describe("*** Testing createWthekMcpServer and tools ***", () => {
   });
 
   it("should explain unknown status queries instead of failing", async () => {
-    const handler = (createWthekMcpServer() as any)._registeredTools[
-      "lookup_http_status"
-    ].handler;
-
+    const handler = (args: Record<string, unknown>) =>
+      call("lookup_http_status", args);
     const unregistered = await handler({ query: "299" });
     expect(unregistered.isError).toBe(true);
     expect(unregistered.content[0].text).toContain("success (2xx)");
@@ -97,10 +122,8 @@ describe("*** Testing createWthekMcpServer and tools ***", () => {
   });
 
   it("should reject unsupported frameworks and validators with the valid options", async () => {
-    const handler = (createWthekMcpServer() as any)._registeredTools[
-      "get_framework_recipe"
-    ].handler;
-
+    const handler = (args: Record<string, unknown>) =>
+      call("get_framework_recipe", args);
     const framework = await handler({ framework: "remix", validator: "" });
     expect(framework.isError).toBe(true);
     expect(framework.content[0].text).toContain(
@@ -122,9 +145,8 @@ describe("*** Testing createWthekMcpServer and tools ***", () => {
   });
 
   it("should accept aliases and an empty validator", async () => {
-    const handler = (createWthekMcpServer() as any)._registeredTools[
-      "get_framework_recipe"
-    ].handler;
+    const handler = (args: Record<string, unknown>) =>
+      call("get_framework_recipe", args);
     const result = await handler({ framework: "Next", validator: "" });
 
     expect(result.isError).toBeUndefined();
@@ -133,12 +155,11 @@ describe("*** Testing createWthekMcpServer and tools ***", () => {
   });
 
   it("should execute list_supported_integrations tool handler", async () => {
-    const handler = (createWthekMcpServer() as any)._registeredTools[
-      "list_supported_integrations"
-    ].handler;
+    const handler = (args: Record<string, unknown>) =>
+      call("list_supported_integrations", args);
     const result = await handler({});
 
-    expect(result.structuredContent.frameworks.length).toBe(15);
+    expect(result.structuredContent.frameworks.length).toBe(16);
 
     const validatorsOnly = await handler({ kind: "validators" });
     expect(validatorsOnly.structuredContent.frameworks).toEqual([]);
@@ -149,9 +170,8 @@ describe("*** Testing createWthekMcpServer and tools ***", () => {
   });
 
   it("should execute lookup_http_status tool handler", async () => {
-    const server = createWthekMcpServer();
-    const handler = (server as any)._registeredTools["lookup_http_status"]
-      .handler;
+    const handler = (args: Record<string, unknown>) =>
+      call("lookup_http_status", args);
     const result = await handler({ query: "404" });
 
     expect(result.content).toBeDefined();
@@ -162,9 +182,8 @@ describe("*** Testing createWthekMcpServer and tools ***", () => {
   });
 
   it("should execute get_framework_recipe tool handler", async () => {
-    const server = createWthekMcpServer();
-    const handler = (server as any)._registeredTools["get_framework_recipe"]
-      .handler;
+    const handler = (args: Record<string, unknown>) =>
+      call("get_framework_recipe", args);
     const result = await handler({ framework: "express", validator: "zod" });
 
     expect(result.content).toBeDefined();
@@ -174,9 +193,8 @@ describe("*** Testing createWthekMcpServer and tools ***", () => {
   });
 
   it("should execute audit_error_handling tool handler", async () => {
-    const server = createWthekMcpServer();
-    const handler = (server as any)._registeredTools["audit_error_handling"]
-      .handler;
+    const handler = (args: Record<string, unknown>) =>
+      call("audit_error_handling", args);
     const result = await handler({
       code: 'res.status(404).json({ error: "not found" });',
     });
@@ -187,9 +205,8 @@ describe("*** Testing createWthekMcpServer and tools ***", () => {
   });
 
   it("should execute list_http_statuses tool handler", async () => {
-    const handler = (createWthekMcpServer() as any)._registeredTools[
-      "list_http_statuses"
-    ].handler;
+    const handler = (args: Record<string, unknown>) =>
+      call("list_http_statuses", args);
     const result = await handler({
       statusClass: "5xx",
       withErrorClassOnly: true,
@@ -205,9 +222,8 @@ describe("*** Testing createWthekMcpServer and tools ***", () => {
   });
 
   it("should execute recommend_http_status tool handler", async () => {
-    const handler = (createWthekMcpServer() as any)._registeredTools[
-      "recommend_http_status"
-    ].handler;
+    const handler = (args: Record<string, unknown>) =>
+      call("recommend_http_status", args);
     const result = await handler({ situation: "email already registered" });
 
     expect(result.isError).toBeUndefined();
@@ -215,10 +231,8 @@ describe("*** Testing createWthekMcpServer and tools ***", () => {
   });
 
   it("should execute detect_project_setup and explain invalid package.json", async () => {
-    const handler = (createWthekMcpServer() as any)._registeredTools[
-      "detect_project_setup"
-    ].handler;
-
+    const handler = (args: Record<string, unknown>) =>
+      call("detect_project_setup", args);
     const result = await handler({
       packageJson: '{"dependencies":{"koa":"2"}}',
     });

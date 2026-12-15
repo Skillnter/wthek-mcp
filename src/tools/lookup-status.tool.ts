@@ -9,8 +9,14 @@ import {
 } from "http-response-status-code";
 import type { HttpStatusClass } from "http-response-status-code";
 
-import { STATUS_CLASS_MAP, STATUS_HEADERS_MAP } from "../constants";
+import {
+  DEPRECATED_CLASS_NAMES,
+  ERROR_LIBRARY_ALIASES,
+  STATUS_CLASS_MAP,
+  STATUS_HEADERS_MAP,
+} from "../constants";
 import type { IHttpStatusLookupResult } from "../interfaces";
+import { ownValue } from "../utils";
 
 /**
  * Reverse index of http-error-kit class names (lowercase) to status codes.
@@ -21,19 +27,24 @@ const CLASS_NAME_TO_CODE: Record<string, number> = Object.keys(
   index[STATUS_CLASS_MAP[Number(code)].toLowerCase()] = Number(code);
   return index;
 }, {});
+// 1.x names resolve to the same status (and so to the 2.x class name).
+for (const [oldName, newName] of Object.entries(DEPRECATED_CLASS_NAMES)) {
+  CLASS_NAME_TO_CODE[oldName.toLowerCase()] =
+    CLASS_NAME_TO_CODE[newName.toLowerCase()];
+}
 
 const DIGITS_ONLY = /^\d+$/;
 
 /**
  * Normalizes an input query into an HTTP status number.
- * Accepts a numeric code ("404"), a status name ("NOT_FOUND", "not found")
- * or an http-error-kit class name ("NotFoundError").
+ * Accepts a numeric code ("404"), a status name ("NOT_FOUND", "not found"),
+ * an http-error-kit class name ("NotFoundError") or a name from http-errors,
+ * Boom or NestJS ("PayloadTooLarge").
  *
  * @param {number | string} query - Status code, status name or error class name.
- * @returns {number} The numeric status code.
- * @throws {Error} If the query does not match any known status code, name or class.
+ * @returns {number | undefined} The numeric status code, or undefined if the query matches no known name or class.
  */
-const resolveStatusCode = (query: number | string): number => {
+const resolveStatusCode = (query: number | string): number | undefined => {
   if (typeof query === "number") {
     return query;
   }
@@ -43,13 +54,23 @@ const resolveStatusCode = (query: number | string): number => {
     return Number(trimmed);
   }
 
-  const byClassName = CLASS_NAME_TO_CODE[trimmed.toLowerCase()];
+  const byClassName = ownValue(CLASS_NAME_TO_CODE, trimmed.toLowerCase());
   if (byClassName !== undefined) {
     return byClassName;
   }
 
   const normalized = trimmed.toUpperCase().replace(/\s+/g, "_");
-  return getStatusCode(normalized);
+  // Then names other libraries use, e.g. "payload too large" (NestJS, http-errors).
+  return (
+    getStatusCode(normalized) ??
+    ownValue(
+      ERROR_LIBRARY_ALIASES,
+      trimmed
+        .toLowerCase()
+        .replace(/[\s_-]+/g, "")
+        .replace(/(?:error|exception)$/, ""),
+    )
+  );
 };
 
 const CATEGORY_LABELS: Record<HttpStatusClass, string> = {
@@ -115,8 +136,13 @@ export const lookupHttpStatus = (
   query: number | string,
 ): IHttpStatusLookupResult => {
   const code = resolveStatusCode(query);
-  const name = getStatusName(code);
-  const description = getStatusDescription(code);
+  const name = code === undefined ? undefined : getStatusName(code);
+  // http-response-status-code 2.x returns undefined instead of throwing for unknown
+  // input; this function keeps throwing, so the tool can explain the query instead.
+  if (code === undefined || name === undefined) {
+    throw new Error(`Unknown HTTP status: ${String(query)}`);
+  }
+  const description = String(getStatusDescription(code));
   const className = STATUS_CLASS_MAP[code];
   const recommendedHeaders = STATUS_HEADERS_MAP[code] ?? [];
 
