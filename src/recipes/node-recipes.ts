@@ -324,7 +324,7 @@ export const NODE_RECIPES: Record<
     ),
     packages: withValidator(["@wthek/restify-middleware"], parts),
     steps: [
-      "Restify 11 runs on Node.js 22 or earlier.",
+      "Restify 10 and 11 run on Node.js 22 or earlier; on Node.js 23 or later, use Restify 12.",
       "Throw named error classes (e.g. NotFoundError, BadRequestError) inside route handlers.",
     ],
     usesValidator: true,
