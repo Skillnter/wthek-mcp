@@ -58,7 +58,7 @@ export const PACKAGE_WARNINGS: IProjectWarning[] = [
   {
     framework: "oak",
     message:
-      '@oakserver/oak found: @wthek/oak-middleware and the oak recipe support Oak 17 from JSR (@oak/oak), not the @oakserver/oak package. Move to @oak/oak first (Deno: deno add jsr:@oak/oak; Node.js: npx jsr add @oak/oak) and change the imports from "@oakserver/oak" to "@oak/oak", then set up the oak recipe.',
+      '@oakserver/oak found: @wthek/oak-middleware and the oak recipe support Oak 17 from JSR (@oak/oak), not the @oakserver/oak package. Move to @oak/oak first (Deno: deno add jsr:@oak/oak; Node.js: npx jsr add @oak/oak, with allow-remote=root in .npmrc on npm 12 or later) and change the imports from "@oakserver/oak" to "@oak/oak", then set up the oak recipe.',
     package: "@oakserver/oak",
   },
 ];

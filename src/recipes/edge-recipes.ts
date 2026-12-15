@@ -177,7 +177,7 @@ export const EDGE_RECIPES: Record<
     ),
     packages: withValidator(["@wthek/oak-middleware"], parts),
     steps: [
-      "Oak is published on JSR: deno add jsr:@oak/oak on Deno (add the packages above with the npm: prefix), npx jsr add @oak/oak on Node.js.",
+      "Oak is published on JSR: deno add jsr:@oak/oak on Deno (add the packages above with the npm: prefix), npx jsr add @oak/oak on Node.js. With npm 12 or later, first add allow-remote=root to the project's .npmrc: npm refuses JSR's tarballs by default.",
       "Throw named error classes (e.g. NotFoundError, BadRequestError) inside route handlers.",
     ],
     usesValidator: true,
